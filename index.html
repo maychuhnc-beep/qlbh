@@ -127,7 +127,7 @@ function toast(m){const e=$('#toast');e.textContent=m;e.style.display='block';se
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
 function fo(id,t,q,all){fo0(id,t,q,all);qb(id,t,q)}
 function qb(id,t,q){const s=$('#'+id),old=document.getElementById('qa_'+id);if(old)old.remove();q=q.trim();
- if(!q||s.options.length>1||!['g','p','yp'].includes(id))return;
+ if(!q||!['g','p','yp'].includes(id)||db[t].some(x=>nrm(x.name)==nrm(q)))return;
  const b=document.createElement('button');b.type='button';b.id='qa_'+id;b.className='l';b.style.textAlign='left';b.textContent='➕ Thêm mới "'+q+'" vào danh mục';b.onclick=()=>qgo(id,t,q);s.parentNode.appendChild(b)}
 function qgo(id,t,name){const v={};['d','p','g','q','pr','sr','pn','yp','yd','ya','yn'].forEach(i=>{const e=$('#'+i);if(e)v[i]=e.value});ret={tab,t,field:id,v,tmp:tmpImg};pre={t,name};ed[t]='';go(t)}
 function qback(nid){const r=ret;ret=null;pre=null;if(!r)return;go(r.tab);
