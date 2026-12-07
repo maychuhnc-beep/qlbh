@@ -91,7 +91,7 @@ async function loadYear(y){await busy;Y=y;try{localStorage.setItem('qlbh_y',Stri
  OB.po=OB.po||{};OB.so=OB.so||{};
  if(!YS.includes(y)){YS.push(y);YS.sort();await cloud.doc('meta/years').set({list:YS})}
  fillYears()}
-function fillYears(){const e=$('#ys');if(!e)return;const c=new Date().getFullYear(),L=[...new Set([...YS,c,c+1,Y])].sort((a,b)=>b-a);
+function fillYears(){const e=$('#ys');if(!e)return;const c=new Date().getFullYear(),lo=Math.min(...YS,c-5,Y),hi=Math.max(...YS,c+1,Y),L=[];for(let y=hi;y>=lo;y--)L.push(y);
  e.innerHTML=L.map(y=>`<option value="${y}" ${y==Y?'selected':''}>Năm ${y}</option>`).join('');e.style.display=cloud?'':'none'}
 async function setYear(v){stat('Đang tải dữ liệu năm '+v+'…');try{await loadYear(+v);cur={};ret=pre=null;stat('💾 Đang làm việc năm '+v);go(tab)}catch(err){stat('⚠️ Lỗi tải: '+(err.message||err.code));fillYears()}}
 async function migrate(){let n=0;for(const t of YT){const q=await cloud.collection(t).get();for(const s of q.docs){const x=s.data(),y=yOf(x.date)||Y;await cloud.doc(t+'_'+y+'/'+x.id).set(x);await cloud.doc(t+'/'+x.id).delete();if(!YS.includes(y))YS.push(y);n++}}
