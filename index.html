@@ -178,7 +178,7 @@ const opts=(t,sel,all)=>(all?`<option value="">${all}</option>`:'')+db[t].map(x=
 const TABS=[['goods','Hàng hoá'],['sup','Nhà cung cấp'],['cus','Khách hàng'],['po','Mua hàng'],['so','Bán hàng'],['stock','Tồn kho'],['sn','Tra serial'],['rp','Báo cáo'],['debt','Công nợ']];
 let tab='goods',ed={},cur={},tmpImg='',ret=null,pre=null;
 $('#nav').innerHTML=TABS.map(t=>`<button data-t="${t[0]}" onclick="ret=pre=null;go('${t[0]}')">${t[1]}</button>`).join('');
-function go(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
+function go(t){tab=t;scanCb=null;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
  if(t=='po'||t=='so')trade(t);else if(t=='rp')report();else if(t=='stock')stock();else if(t=='sn')snTab();else if(t=='debt')debt();else master(t)}
 
 /* ===== Danh mục ===== */
@@ -258,15 +258,17 @@ function pick(e){const f=e.target.files[0];if(!f)return;const r=new FileReader()
  c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
  tmpImg=c.toDataURL('image/jpeg',.6);$('#pv').src=tmpImg;$('#pv').style.display='block'};im.src=r.result};r.readAsDataURL(f)}
 function beep(ok=true){try{const A=window.AudioContext||window.webkitAudioContext,c=new A(),o=c.createOscillator(),g=c.createGain();c.resume();o.frequency.value=ok?1800:300;g.gain.value=.25;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+(ok?.15:.4));if(navigator.vibrate)navigator.vibrate(ok?60:200)}catch(e){}}
-let scs=null,scT=null;
+let scs=null,scT=null,scanCb=null;
+function scanDone(t){if(scanCb){const f=scanCb;scanCb=null;f(t)}else addSerial(t)}
+function snScan(t){t=String(t).trim();$('#snq').value=t;beep();snFind()}
 function addSerial(t){const e=$('#sr'),L=e.value.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);t=String(t).trim();if(!t)return;if(L.includes(t)||dupSr(tab,[t])){beep(false);return toast('Serial đã tồn tại: '+t)}e.value=(e.value.trim()?e.value.trim()+'\n':'')+t;toast('Đã thêm: '+t);beep();setTimeout(()=>{e.focus();e.scrollIntoView({block:'center'});e.setSelectionRange(e.value.length,e.value.length)},150)}
 async function decode(src,w,h){if(window.BarcodeDetector){try{const r=await new BarcodeDetector().detect(src);if(r.length)return r[0].rawValue}catch(e){}}
  if(window.jsQR){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(src,0,0,w,h);const r=jsQR(x.getImageData(0,0,w,h).data,w,h);if(r)return r.data}return ''}
 async function scanOpen(){try{scs=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('#scan').style.display='flex';const v=$('#sv');v.srcObject=scs;await v.play();scanLoop()}catch(e){scanClose();toast('Camera trực tiếp bị chặn, đang mở chế độ chụp ảnh mã');$('#sf').click()}}
 function scanClose(){clearTimeout(scT);if(scs)scs.getTracks().forEach(t=>t.stop());scs=null;$('#scan').style.display='none'}
 function scanLoop(){const v=$('#sv');if(!scs)return;if(!v.videoWidth){scT=setTimeout(scanLoop,250);return}
- decode(v,v.videoWidth,v.videoHeight).then(t=>{if(t){scanClose();addSerial(t)}else scT=setTimeout(scanLoop,250)})}
-async function scanImg(e){const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height));const t=await decode(b,Math.round(b.width*k),Math.round(b.height*k));t?addSerial(t):(beep(false),toast('Không đọc được mã, thử chụp gần và rõ hơn'))}catch(err){toast('Không đọc được ảnh')}}
+ decode(v,v.videoWidth,v.videoHeight).then(t=>{if(t){scanClose();scanDone(t)}else scT=setTimeout(scanLoop,250)})}
+async function scanImg(e){const f=e.target.files[0];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height));const t=await decode(b,Math.round(b.width*k),Math.round(b.height*k));t?scanDone(t):(beep(false),toast('Không đọc được mã, thử chụp gần và rõ hơn'))}catch(err){toast('Không đọc được ảnh')}}
 function addLine(t){const g=$('#g').value;if(!g){bad('g');return toast('Chọn hàng hoá')}if(!(+$('#q').value>0)){bad('q');return toast('Số lượng phải lớn hơn 0')}
  const sr=$('#sr').value.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
  const dd=dupSr(t,sr);if(dd){bad('sr');return toast('Serial đã có trong phiếu khác hoặc bị lặp: '+dd)}
@@ -326,7 +328,7 @@ function ledger(){const po=dk=='po',L=[];
 /* ===== Tồn kho (cộng dồn mọi năm) ===== */
 async function allDocs(t){if(!cloud)return db[t];const o=[];for(const y of new Set([...YS,Y])){if(y==Y)o.push(...db[t]);else{const q=await cloud.collection(t+'_'+y).get();q.docs.forEach(z=>o.push(z.data()))}}return o}
 let SM=null;
-function snTab(){$('#v').innerHTML=`<div class="card tw"><h3>Tra cứu serial</h3><p class="mu">Nhập toàn bộ hoặc một phần số serial để biết hàng nhập từ nhà cung cấp nào, ngày nào, và đã bán cho khách nào (tìm trong mọi năm).</p><div class="row"><input id="snq" placeholder="🔍 Nhập số serial..." style="flex:1" onkeydown="if(event.key=='Enter')snFind()"><button class="b" onclick="snFind()">Tìm</button></div><div id="snr" style="margin-top:10px"></div></div>`;$('#snq').focus()}
+function snTab(){$('#v').innerHTML=`<div class="card tw"><h3>Tra cứu serial</h3><p class="mu">Nhập toàn bộ hoặc một phần số serial để biết hàng nhập từ nhà cung cấp nào, ngày nào, và đã bán cho khách nào (tìm trong mọi năm).</p><div class="row"><input id="snq" placeholder="🔍 Nhập số serial..." style="flex:1" onkeydown="if(event.key=='Enter')snFind()"><button class="l" onclick="scanCb=snScan;scanOpen()">📷 Quét mã</button><button class="b" onclick="snFind()">Tìm</button><input type="file" id="sf" accept="image/*" capture="environment" onchange="scanCb=snScan;scanImg(event)" hidden></div><div id="snr" style="margin-top:10px"></div></div>`;$('#snq').focus()}
 async function snFind(){const q=nrm($('#snq').value.trim());if(!q)return toast('Nhập số serial cần tìm');$('#snr').textContent='Đang tìm…';
  const M={},add=(L,k,po)=>L.forEach(d=>d.lines.forEach(x=>(x.sr||[]).forEach(v=>{if(!nrm(v).includes(q))return;const m=M[v]=M[v]||{g:x.g,i:[],o:[]};m[k].push({d:d.date,c:d.code||'',n:nm(po?'sup':'cus',d.party),p:x.p})})));
  try{add(await allDocs('po'),'i',1);add(await allDocs('so'),'o',0)}catch(e){return toast('Không tra cứu được')}
