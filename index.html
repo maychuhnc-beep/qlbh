@@ -322,7 +322,9 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
 }
 
 #prt{position:fixed;inset:0;z-index:90;background:#fff;color:#000;overflow:auto;padding:20px;--tx:#000;--mu:#444;--bd:#bbb;--ac2:#eee;--card2:#f3f4f6}
-#prt th,#prt td{color:#000;border-color:#bbb}
+#prt th,#prt td,.prt-sheet th,.prt-sheet td{color:#000;border-color:#bbb}
+.pay-fil{display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:10px;margin-bottom:10px}
+@media(max-width:899px){.pay-fil{grid-template-columns:1fr 1fr}.pay-fil .pf-q{grid-column:1/-1}.pay-fil .pf-pt{grid-column:1/-1}}
 
 /* Responsive Breakpoints */
 @media(max-width:1024px){
@@ -582,6 +584,7 @@ function closeSysModal(){$('#sysModal').classList.remove('open')}
 function openMore(){
   const items=[
     ['debt','💳','Công nợ'],
+    ['pay','💵','Phiếu thu / chi'],
     ['sn','🔍','Tra serial'],
     ['rp','📈','Báo cáo'],
     ['goods','🏷','Hàng hoá'],
@@ -745,7 +748,7 @@ const opts=(t,sel,all)=>(all?`<option value="">${all}</option>`:'')+db[t].map(x=
 /* ===== Điều hướng ===== */
 const NAV_GROUPS=[
   {g:'',items:[['home','🏠','Tổng quan']]},
-  {g:'Giao dịch',items:[['so','🛒','Bán hàng'],['po','📦','Mua hàng'],['debt','💳','Công nợ']]},
+  {g:'Giao dịch',items:[['so','🛒','Bán hàng'],['po','📦','Mua hàng'],['debt','💳','Công nợ'],['pay','💵','Phiếu thu / chi']]},
   {g:'Kho & Tra cứu',items:[['stock','📊','Tồn kho'],['sn','🔍','Tra serial'],['rp','📈','Báo cáo']]},
   {g:'Danh mục & Thiết lập',items:[['goods','🏷','Hàng hoá'],['cus','👥','Khách hàng'],['sup','🏭','Nhà cung cấp'],['shop','🏪','Cửa hàng']]}
 ];
@@ -756,7 +759,9 @@ $('#snav').innerHTML=NAV_GROUPS.map(g=>(g.g?`<div class="nav-grp">${g.g}</div>`:
   g.items.map(([id,ic,lb])=>`<button class="side-btn" data-t="${id}" onclick="ret=pre=null;go('${id}')"><span class="ic">${ic}</span><span>${lb}</span></button>`).join('')).join('');
 
 function go(t){
-  tab=t;scanCb=null;
+  const prev=tab;tab=t;scanCb=null;
+  if(t==='pay'&&prev!=='pay'){payFilter.type='all';payFilter.party='';}
+  if(t==='debt'&&prev!=='debt'){payFilter.type=dk;payFilter.party='';}
   const info=TABS.find(x=>x[0]==t);
   if($('#pgTitle')&&info)$('#pgTitle').textContent=info[2]+' '+info[1];
   document.querySelectorAll('.side-btn').forEach(b=>b.classList.toggle('on',b.dataset.t==t));
@@ -772,6 +777,7 @@ function go(t){
   else if(t=='stock')stock();
   else if(t=='sn')snTab();
   else if(t=='debt')debt();
+  else if(t=='pay')payTab();
   else if(t=='shop')shopTab();
   else master(t);
 }
@@ -821,6 +827,7 @@ async function home(){
         <button class="qa-btn prim" onclick="go('so')"><span class="qa-ic">🛒</span><span>Tạo phiếu bán</span></button>
         <button class="qa-btn" onclick="go('po')"><span class="qa-ic">📦</span><span>Tạo phiếu mua</span></button>
         <button class="qa-btn" onclick="dk='so';dp='';go('debt')"><span class="qa-ic">💳</span><span>Thu / Chi nợ</span></button>
+        <button class="qa-btn" onclick="payFilter.type='all';payFilter.party='';go('pay')"><span class="qa-ic">💵</span><span>Phiếu thu / chi (${db.pay.length})</span></button>
         <button class="qa-btn" onclick="go('sn')"><span class="qa-ic">📷</span><span>Tra cứu Serial</span></button>
         <button class="qa-btn" onclick="go('stock')"><span class="qa-ic">📊</span><span>Xem tồn kho</span></button>
         <button class="qa-btn" onclick="go('goods')"><span class="qa-ic">🏷</span><span>Hàng hoá (${db.goods.length})</span></button>
@@ -1470,8 +1477,8 @@ function debt(){
 
   $('#v').innerHTML=`
     <div class="seg">
-      <button class="${po?'on':''}" onclick="dk='po';dp='';debt()">📤 Phải trả nhà cung cấp</button>
-      <button class="${po?'':'on'}" onclick="dk='so';dp='';debt()">📥 Khách hàng còn nợ</button>
+      <button class="${po?'on':''}" onclick="dk='po';dp='';payFilter.type='po';payFilter.party='';debt()">📤 Phải trả nhà cung cấp</button>
+      <button class="${po?'':'on'}" onclick="dk='so';dp='';payFilter.type='so';payFilter.party='';debt()">📥 Khách hàng còn nợ</button>
     </div>
 
     <div class="split-debt">
@@ -1511,8 +1518,9 @@ function debt(){
         <div class="m-list">${mCards||'<div class="mu">Chưa có phát sinh</div>'}</div>
       </div>
     </div>
-    <div id="led"></div>`;
-  yh();if(dp)ledger();
+    <div id="led"></div>
+    <div id="payHistWrap"></div>`;
+  yh();if(dp)ledger();renderPayHistCard('#payHistWrap');
 }
 function yh(){
   const id=$('#yp').value,m=bal(dk)[id],e=$('#yhint'),dw=$('#ydocWrap'),ds=$('#ydoc');
@@ -1553,7 +1561,13 @@ function addPay(){
   if(docId)rec.doc=docId;
   db.pay.push(rec);dp=p;save();debt();toast('Đã lưu')
 }
-function delPay(id){if(!confirm('Xoá phiếu thu/chi này?'))return;db.pay=db.pay.filter(x=>x.id!=id);save();debt()}
+function delPay(id){
+  if(!confirm('Xoá phiếu thu/chi này?'))return;
+  db.pay=db.pay.filter(x=>x.id!=id);
+  save();
+  if(tab==='pay')payTab();else debt();
+  toast('Đã xoá phiếu thu/chi');
+}
 
 function ledger(){const po=dk=='po',L=[];
  db[dk].filter(d=>d.party==dp).forEach(d=>L.push({date:d.date,code:d.code||'',k:0,amt:tot(d.lines),txt:d.lines.map(x=>`${nm('goods',x.g)} ×${x.q} × ${fmt(x.p)}${x.nt?' ('+x.nt+')':''}`).join('; ')}));
@@ -1563,7 +1577,7 @@ function ledger(){const po=dk=='po',L=[];
  $('#led').innerHTML=`<div class="card">
   <div class="card-hd"><h3>Chi tiết công nợ: ${esc(nm(partyT(dk),dp))}</h3><button class="l" onclick="dp='';debt()">Đóng chi tiết</button></div>
   <div class="tw desktop-only"><table><tr><th>Ngày</th><th>Mã chứng từ</th><th>Nội dung</th><th class="n">${po?'Mua':'Bán'} (tăng nợ)</th><th class="n">${po?'Đã trả':'Đã thu'} (giảm nợ)</th><th class="n">Còn nợ</th><th></th></tr>`+
-  L.map(r=>{s+=r.k?-r.amt:r.amt;return `<tr><td>${r.date}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.txt)}</td><td class="n">${r.k?'':fmt(r.amt)}</td><td class="n">${r.k?fmt(r.amt):''}</td><td class="n"><b>${fmt(s)}</b></td><td>${r.k&&r.id?`<button class="l d" onclick="delPay('${r.id}')">Xoá</button>`:''}</td></tr>`}).join('')+`<tr class="t"><td colspan="5">Còn nợ hiện tại</td><td class="n">${fmt(s)}</td><td></td></tr></table></div>
+  L.map(r=>{s+=r.k?-r.amt:r.amt;return `<tr><td>${r.date}</td><td><b>${esc(r.code)}</b></td><td>${esc(r.txt)}</td><td class="n">${r.k?'':fmt(r.amt)}</td><td class="n">${r.k?fmt(r.amt):''}</td><td class="n"><b>${fmt(s)}</b></td><td style="white-space:nowrap">${r.k&&r.id?`<button class="l" onclick="printPay('${r.id}')">In</button><button class="l d" onclick="delPay('${r.id}')">Xoá</button>`:''}</td></tr>`}).join('')+`<tr class="t"><td colspan="5">Còn nợ hiện tại</td><td class="n">${fmt(s)}</td><td></td></tr></table></div>
   <div class="m-list">${(()=>{let ms=0;return L.map(r=>{ms+=r.k?-r.amt:r.amt;return `<div class="m-card">
     <div class="m-card-hd">
       <div><b>${esc(r.code)}</b> · ${r.date}<div class="mu">${esc(r.txt)}</div></div>
@@ -1572,9 +1586,428 @@ function ledger(){const po=dk=='po',L=[];
         <div class="mu">Dư: ${fmt(ms)} đ</div>
       </div>
     </div>
-    ${r.k&&r.id?`<div class="m-card-act"><button class="b sec sm" style="color:var(--dg)" onclick="delPay('${r.id}')">🗑 Xoá phiếu thanh toán</button></div>`:''}
+    ${r.k&&r.id?`<div class="m-card-act"><button class="b sec sm" onclick="printPay('${r.id}')">🖨 In</button><button class="b sec sm" onclick="exportPayPdf('${r.id}')">📄 PDF</button><button class="b sec sm" style="color:var(--dg)" onclick="delPay('${r.id}')">🗑 Xoá</button></div>`:''}
   </div>`}).join('')})()}</div>
  </div>`}
+
+/* ===== Danh sách Phiếu thu / Phiếu chi, In & PDF ===== */
+let payFilter={type:'all',from:'',to:'',party:'',q:''};
+const payPartyType=p=>p.type==='po'?'sup':'cus';
+const payDocCode=p=>p.doc?(find(p.type,p.doc).code||''):'';
+
+function docTien(n){
+  n=Math.round(+n||0);
+  if(n===0)return 'Không đồng';
+  const neg=n<0;if(neg)n=-n;
+  const CS=['không','một','hai','ba','bốn','năm','sáu','bảy','tám','chín'];
+  const U=['','nghìn','triệu','tỷ','nghìn tỷ','triệu tỷ'];
+  const doc3=(v,full)=>{
+    const tr=Math.floor(v/100),ch=Math.floor((v%100)/10),dv=v%10;
+    if(!tr&&!ch&&!dv)return '';
+    let s='';
+    if(tr>0||full){s+=CS[tr]+' trăm';if(ch===0&&dv>0)s+=' linh';}
+    if(ch===1)s+=(s?' ':'')+'mười';
+    else if(ch>1)s+=(s?' ':'')+CS[ch]+' mươi';
+    if(dv>0){
+      if(dv===1&&ch>1)s+=' mốt';
+      else if(dv===5&&ch>0)s+=' lăm';
+      else s+=(s?' ':'')+CS[dv];
+    }
+    return s.trim();
+  };
+  const g=[];while(n>0){g.push(n%1000);n=Math.floor(n/1000)}
+  let out='',hasPrev=false;
+  for(let i=g.length-1;i>=0;i--){
+    const v=g[i];
+    if(v>0){
+      const part=doc3(v,hasPrev);
+      out+=(out?' ':'')+part+(U[i]?' '+U[i]:'');
+      hasPrev=true;
+    }
+  }
+  out=(neg?'Âm ':'')+out.charAt(0).toUpperCase()+out.slice(1)+' đồng';
+  return out;
+}
+
+function getFilteredPay(){
+  const f=payFilter,Q=nrm((f.q||'').trim());
+  return [...db.pay]
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.code||'').localeCompare(a.code||''))
+    .filter(p=>{
+      if(f.type!=='all'&&p.type!==f.type)return false;
+      if(f.from&&(p.date||'')<f.from)return false;
+      if(f.to&&(p.date||'')>f.to)return false;
+      if(f.party){
+        const [pt,pid]=f.party.split(':');
+        if(payPartyType(p)!==pt||p.party!==pid)return false;
+      }
+      if(Q){
+        const pt=payPartyType(p),P=find(pt,p.party);
+        const hay=nrm([
+          p.code||'',
+          p.type==='so'?'phieu thu':'phieu chi',
+          p.date||'',
+          P.name||'',
+          P.code||'',
+          P.phone||'',
+          payDocCode(p),
+          p.note||'',
+          String(p.amount||0),
+          fmt(p.amount||0)
+        ].join(' '));
+        if(!hay.includes(Q))return false;
+      }
+      return true;
+    });
+}
+
+function payPartyOpts(){
+  const t=payFilter.type;
+  let h=`<option value="">Tất cả đối tượng</option>`;
+  if(t==='all'||t==='so'){
+    const L=db.cus.slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+    if(L.length)h+=`<optgroup label="Khách hàng">${L.map(x=>`<option value="cus:${x.id}" ${payFilter.party==='cus:'+x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`;
+  }
+  if(t==='all'||t==='po'){
+    const L=db.sup.slice().sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+    if(L.length)h+=`<optgroup label="Nhà cung cấp">${L.map(x=>`<option value="sup:${x.id}" ${payFilter.party==='sup:'+x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`;
+  }
+  return h;
+}
+
+function setPayType(t){
+  payFilter.type=t;
+  if(t==='so'&&payFilter.party.startsWith('sup:'))payFilter.party='';
+  if(t==='po'&&payFilter.party.startsWith('cus:'))payFilter.party='';
+  document.querySelectorAll('[data-pt]').forEach(b=>b.classList.toggle('sec',b.dataset.pt!==t));
+  const ps=$('#payFParty');if(ps)ps.innerHTML=payPartyOpts();
+  renderPayRows();
+}
+
+function setPayDatePreset(k){
+  const n=new Date(),p=x=>String(x).padStart(2,'0');
+  let a='',b='';
+  if(k==='td'){a=b=today()}
+  else if(k==='mo'){a=Y+'-'+p(n.getMonth()+1)+'-01';b=wd()}
+  else if(k==='q'){const q=Math.floor(n.getMonth()/3)*3+1;a=Y+'-'+p(q)+'-01';b=wd()}
+  else if(k==='yr'){a=Y+'-01-01';b=Y+'-12-31'}
+  payFilter.from=a;payFilter.to=b;
+  if($('#payF1'))$('#payF1').value=a;
+  if($('#payF2'))$('#payF2').value=b;
+  renderPayRows();
+}
+
+function resetPayFilter(){
+  payFilter={type:'all',from:'',to:'',party:'',q:''};
+  if($('#payQ'))$('#payQ').value='';
+  if($('#payF1'))$('#payF1').value='';
+  if($('#payF2'))$('#payF2').value='';
+  document.querySelectorAll('[data-pt]').forEach(b=>b.classList.toggle('sec',b.dataset.pt!=='all'));
+  const ps=$('#payFParty');if(ps){ps.innerHTML=payPartyOpts();ps.value=''}
+  renderPayRows();
+}
+
+function renderPayHistCard(sel){
+  const host=typeof sel==='string'?$(sel):sel;if(!host)return;
+  host.innerHTML=`
+  <div class="card">
+    <div class="card-hd">
+      <h3>Danh sách phiếu thu / phiếu chi <span class="mu" id="payCount"></span></h3>
+      <div class="row">
+        <button class="b sm ${payFilter.type==='all'?'':'sec'}" data-pt="all" onclick="setPayType('all')">Tất cả</button>
+        <button class="b sm ${payFilter.type==='so'?'':'sec'}" data-pt="so" onclick="setPayType('so')">📥 Phiếu thu</button>
+        <button class="b sm ${payFilter.type==='po'?'':'sec'}" data-pt="po" onclick="setPayType('po')">📤 Phiếu chi</button>
+        <button class="b g sm" onclick="printPayList()">🖨 In danh sách</button>
+        <button class="b sec sm" onclick="exportPayListPdf()">📄 Xuất PDF</button>
+      </div>
+    </div>
+
+    <div class="pay-fil">
+      <label class="pf-q">Tìm kiếm
+        <input id="payQ" placeholder="🔍 Mã phiếu, đối tượng, SĐT, phiếu mua/bán, ghi chú, số tiền…" value="${esc(payFilter.q)}" oninput="payFilter.q=this.value;renderPayRows()">
+      </label>
+      <label>Từ ngày
+        <input id="payF1" type="date" value="${esc(payFilter.from)}" onchange="payFilter.from=this.value;renderPayRows()">
+      </label>
+      <label>Đến ngày
+        <input id="payF2" type="date" value="${esc(payFilter.to)}" onchange="payFilter.to=this.value;renderPayRows()">
+      </label>
+      <label class="pf-pt">Đối tượng
+        <select id="payFParty" onchange="payFilter.party=this.value;renderPayRows()">${payPartyOpts()}</select>
+      </label>
+    </div>
+
+    <div class="row" style="margin-bottom:10px;justify-content:space-between">
+      <div class="row">
+        <button type="button" class="b sec sm" onclick="setPayDatePreset('td')">Hôm nay</button>
+        <button type="button" class="b sec sm" onclick="setPayDatePreset('mo')">Tháng này</button>
+        <button type="button" class="b sec sm" onclick="setPayDatePreset('q')">Quý này</button>
+        <button type="button" class="b sec sm" onclick="setPayDatePreset('yr')">Cả năm ${Y}</button>
+        <button type="button" class="b sec sm" onclick="setPayDatePreset('all')">Mọi ngày</button>
+      </div>
+      <button type="button" class="l" id="payResetBtn" style="display:none" onclick="resetPayFilter()">✕ Xoá bộ lọc</button>
+    </div>
+
+    <div id="payHistBody"></div>
+  </div>`;
+  renderPayRows();
+}
+
+function renderPayRows(){
+  const body=$('#payHistBody');if(!body)return;
+  const list=getFilteredPay();
+  const sumThu=list.filter(p=>p.type==='so').reduce((s,p)=>s+(+p.amount||0),0);
+  const sumChi=list.filter(p=>p.type==='po').reduce((s,p)=>s+(+p.amount||0),0);
+  const net=sumThu-sumChi;
+  const hasFil=!!(payFilter.type!=='all'||payFilter.from||payFilter.to||payFilter.party||payFilter.q.trim());
+
+  if($('#payCount'))$('#payCount').textContent=`(${list.length}${list.length!==db.pay.length?' / '+db.pay.length:''})`;
+  if($('#payResetBtn'))$('#payResetBtn').style.display=hasFil?'inline-flex':'none';
+
+  const kpi=$('#payKpi');
+  if(kpi){
+    const allThu=db.pay.filter(p=>p.type==='so').reduce((s,p)=>s+(+p.amount||0),0);
+    const allChi=db.pay.filter(p=>p.type==='po').reduce((s,p)=>s+(+p.amount||0),0);
+    const cThu=list.filter(p=>p.type==='so').length,cChi=list.filter(p=>p.type==='po').length;
+    kpi.innerHTML=`
+      <div class="kpi" onclick="setPayType('so')">
+        <div class="kpi-lb">Tổng thu${hasFil?' (đang lọc)':''}</div>
+        <div class="kpi-val" style="color:var(--ok)">${fmt(sumThu)} đ</div>
+        <div class="kpi-sub">${cThu} phiếu thu${hasFil?' · Năm '+Y+': '+fmt(allThu)+' đ':''}</div>
+      </div>
+      <div class="kpi" onclick="setPayType('po')">
+        <div class="kpi-lb">Tổng chi${hasFil?' (đang lọc)':''}</div>
+        <div class="kpi-val" style="color:var(--dg)">${fmt(sumChi)} đ</div>
+        <div class="kpi-sub">${cChi} phiếu chi${hasFil?' · Năm '+Y+': '+fmt(allChi)+' đ':''}</div>
+      </div>
+      <div class="kpi" onclick="setPayType('all')">
+        <div class="kpi-lb">Chênh lệch (Thu − Chi)</div>
+        <div class="kpi-val" style="color:${net>=0?'var(--ac)':'var(--dg)'}">${fmt(net)} đ</div>
+        <div class="kpi-sub">${list.length} phiếu đang hiển thị</div>
+      </div>
+      <div class="kpi" onclick="dk='so';dp='';go('debt')">
+        <div class="kpi-lb">Tổng phiếu năm ${Y}</div>
+        <div class="kpi-val">${db.pay.length}</div>
+        <div class="kpi-sub">Bấm để lập phiếu thu / chi mới</div>
+      </div>`;
+  }
+
+  const rows=list.map(p=>{
+    const isThu=p.type==='so',pt=payPartyType(p),P=find(pt,p.party),dc=payDocCode(p);
+    return `<tr>
+      <td><b>${esc(p.code||'—')}</b></td>
+      <td><span class="badge ${isThu?'ok':'wn'}">${isThu?'Phiếu thu':'Phiếu chi'}</span></td>
+      <td style="white-space:nowrap">${esc(p.date||'')}</td>
+      <td><b>${esc(P.name||'—')}</b>${P.phone?`<div class="mu">${esc(P.phone)}</div>`:''}</td>
+      <td>${dc?`<span class="badge ac">${esc(dc)}</span>`:`<span class="mu">${p.src==='debt'?'Công nợ':'—'}</span>`}</td>
+      <td>${esc(p.note||'')}</td>
+      <td class="n"><b style="color:${isThu?'var(--ok)':'var(--dg)'}">${isThu?'+':'−'}${fmt(p.amount)}</b></td>
+      <td style="white-space:nowrap;text-align:right">
+        <button class="l" onclick="printPay('${p.id}')">In</button>
+        <button class="l" onclick="exportPayPdf('${p.id}')">PDF</button>
+        <button class="l d" onclick="delPay('${p.id}')">Xoá</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  const mCards=list.map(p=>{
+    const isThu=p.type==='so',pt=payPartyType(p),P=find(pt,p.party),dc=payDocCode(p);
+    return `<div class="m-card">
+      <div class="m-card-hd">
+        <div>
+          <span class="badge ${isThu?'ok':'wn'}">${isThu?'Phiếu thu':'Phiếu chi'}</span>
+          <b>${esc(p.code||'—')}</b> · ${esc(p.date||'')}
+          <div style="font-weight:600;margin-top:2px">${esc(P.name||'—')}${P.phone?' · '+esc(P.phone):''}</div>
+        </div>
+        <div style="text-align:right">
+          <b style="color:${isThu?'var(--ok)':'var(--dg)'}">${isThu?'+':'−'}${fmt(p.amount)} đ</b>
+          ${dc?`<div><span class="badge ac">${esc(dc)}</span></div>`:''}
+        </div>
+      </div>
+      ${p.note?`<div class="mu">📝 ${esc(p.note)}</div>`:''}
+      <div class="m-card-act">
+        <button class="b sec sm" onclick="printPay('${p.id}')">🖨 In phiếu</button>
+        <button class="b sec sm" onclick="exportPayPdf('${p.id}')">📄 Xuất PDF</button>
+        <button class="b sec sm" style="color:var(--dg)" onclick="delPay('${p.id}')">🗑 Xoá</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML=`
+    <div class="row" style="justify-content:space-between;background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px">
+      <div class="mu">Hiển thị <b>${list.length}</b> phiếu</div>
+      <div class="row" style="gap:14px">
+        <span>Thu: <b style="color:var(--ok)">${fmt(sumThu)} đ</b></span>
+        <span>Chi: <b style="color:var(--dg)">${fmt(sumChi)} đ</b></span>
+        <span>Chênh lệch: <b style="color:${net>=0?'var(--ac)':'var(--dg)'}">${fmt(net)} đ</b></span>
+      </div>
+    </div>
+    <div class="tw desktop-only">
+      <table>
+        <thead><tr><th>Mã phiếu</th><th>Loại</th><th>Ngày</th><th>Đối tượng</th><th>Chứng từ</th><th>Nội dung / Ghi chú</th><th class="n">Số tiền (đ)</th><th></th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="8" class="mu">Không có phiếu thu / phiếu chi nào phù hợp</td></tr>'}</tbody>
+        ${list.length?`<tfoot><tr class="t"><td colspan="6">Tổng thu: ${fmt(sumThu)} đ · Tổng chi: ${fmt(sumChi)} đ · Chênh lệch (Thu − Chi)</td><td class="n">${fmt(net)}</td><td></td></tr></tfoot>`:''}
+      </table>
+    </div>
+    <div class="m-list">${mCards||'<div class="mu">Không có phiếu thu / phiếu chi nào phù hợp</div>'}</div>`;
+}
+
+function payTab(){
+  $('#v').innerHTML=`
+    <div class="card" style="padding:12px 14px">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div style="font-weight:700;font-size:15px">Quản lý Phiếu thu / Phiếu chi · Năm ${Y}</div>
+          <div class="mu">Theo dõi các khoản đã thu khách hàng và đã chi nhà cung cấp, lọc, in từng phiếu hoặc cả danh sách, xuất PDF.</div>
+        </div>
+        <div class="row">
+          <button class="b sm" onclick="dk='so';dp='';go('debt')">📥 ＋ Lập phiếu thu</button>
+          <button class="b g sm" onclick="dk='po';dp='';go('debt')">📤 ＋ Lập phiếu chi</button>
+        </div>
+      </div>
+    </div>
+    <div class="kpi-grid" id="payKpi"></div>
+    <div id="payHistMain"></div>`;
+  renderPayHistCard('#payHistMain');
+}
+
+function buildPayReceiptHtml(p){
+  const isThu=p.type==='so',pt=payPartyType(p),P=find(pt,p.party),dc=payDocCode(p);
+  const docObj=p.doc?find(p.type,p.doc):null;
+  const s=db.shop||{};
+  const hasPay=!!(s.bank||s.qr);
+  const reason=p.note||(dc?'Thanh toán phiếu '+dc:(isThu?'Thu tiền khách hàng':'Thanh toán tiền cho nhà cung cấp'));
+  return shopHeaderHtml()+`
+    <h2 style="text-align:center;margin:4px 0 0;font-size:20px;letter-spacing:.5px">${isThu?'PHIẾU THU':'PHIẾU CHI'}</h2>
+    <p style="text-align:center;margin:4px 0 14px;color:#444">Số: <b>${esc(p.code||'—')}</b> · Ngày: <b>${esc(p.date||'')}</b></p>
+    <table>
+      <tr><th style="width:190px">${isThu?'Người nộp tiền':'Người nhận tiền'}</th><td><b>${esc(P.name||'—')}</b>${P.phone?' · ĐT: '+esc(P.phone):''}${P.addr?'<br>Địa chỉ: '+esc(P.addr):''}</td></tr>
+      <tr><th>Đối tượng</th><td>${isThu?'Khách hàng':'Nhà cung cấp'}${P.code?' ('+esc(P.code)+')':''}</td></tr>
+      <tr><th>Lý do ${isThu?'thu':'chi'}</th><td>${esc(reason)}</td></tr>
+      ${dc?`<tr><th>Chứng từ liên quan</th><td>Phiếu ${isThu?'bán':'mua'} hàng <b>${esc(dc)}</b>${docObj&&docObj.date?' (ngày '+esc(docObj.date)+')':''}</td></tr>`:''}
+      <tr><th>Số tiền</th><td><b style="font-size:17px">${fmt(p.amount)} đ</b></td></tr>
+      <tr><th>Bằng chữ</th><td><i>${esc(docTien(p.amount))}</i></td></tr>
+    </table>
+    <div style="margin-top:16px">
+      ${hasPay?`<div style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #bbb;border-radius:6px;margin-bottom:14px;background:#fafafa">
+        ${s.qr?`<img src="${s.qr}" alt="" style="width:80px;height:80px;object-fit:contain;flex-shrink:0">`:''}
+        <div style="font-size:12.5px;line-height:1.5;white-space:pre-line">${s.bank?`<b>Thông tin thanh toán:</b>\n${esc(s.bank)}`:'<b>Quét mã QR để thanh toán</b>'}</div>
+      </div>`:''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;margin:14px 0 18px;font-size:13px">
+        <div><b>${isThu?'Người nộp tiền':'Người nhận tiền'}</b><div style="color:#666;font-size:11.5px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:50px"></div></div>
+        <div><b>Người lập phiếu / Thủ quỹ</b><div style="color:#666;font-size:11.5px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:50px"></div></div>
+      </div>
+      ${s.footer?`<div style="text-align:center;font-size:12.5px;font-style:italic;color:#333;border-top:1px dashed #bbb;padding-top:8px">${esc(s.footer)}</div>`:''}
+    </div>`;
+}
+
+function buildPayListHtml(list){
+  const sumThu=list.filter(p=>p.type==='so').reduce((s,p)=>s+(+p.amount||0),0);
+  const sumChi=list.filter(p=>p.type==='po').reduce((s,p)=>s+(+p.amount||0),0);
+  const net=sumThu-sumChi;
+  const title=payFilter.type==='so'?'DANH SÁCH PHIẾU THU':payFilter.type==='po'?'DANH SÁCH PHIẾU CHI':'DANH SÁCH PHIẾU THU / PHIẾU CHI';
+  const meta=['Năm '+Y];
+  if(payFilter.from||payFilter.to)meta.push(`Thời gian: ${payFilter.from||'…'} → ${payFilter.to||'…'}`);
+  if(payFilter.party){const [pt,pid]=payFilter.party.split(':');meta.push('Đối tượng: '+nm(pt,pid))}
+  if(payFilter.q.trim())meta.push('Từ khoá: "'+payFilter.q.trim()+'"');
+  meta.push('In ngày '+today());
+
+  return shopHeaderHtml()+`
+    <h2 style="text-align:center;margin:4px 0 0;font-size:19px">${title}</h2>
+    <p style="text-align:center;margin:4px 0 10px;color:#444;font-size:12.5px">${esc(meta.join(' · '))}</p>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 10px;background:#f5f5f5;border:1px solid #bbb;border-radius:6px;margin-bottom:10px;font-size:12.5px">
+      <span>Số phiếu: <b>${list.length}</b></span>
+      <span>Tổng thu: <b>${fmt(sumThu)} đ</b></span>
+      <span>Tổng chi: <b>${fmt(sumChi)} đ</b></span>
+      <span>Chênh lệch (Thu − Chi): <b>${fmt(net)} đ</b></span>
+    </div>
+    <table>
+      <tr><th>STT</th><th>Mã phiếu</th><th>Ngày</th><th>Loại</th><th>Đối tượng</th><th>Chứng từ</th><th>Nội dung / Ghi chú</th><th class="n">Thu (đ)</th><th class="n">Chi (đ)</th></tr>
+      ${list.length?list.map((p,i)=>{
+        const isThu=p.type==='so',pt=payPartyType(p),dc=payDocCode(p);
+        return `<tr>
+          <td>${i+1}</td>
+          <td><b>${esc(p.code||'—')}</b></td>
+          <td style="white-space:nowrap">${esc(p.date||'')}</td>
+          <td>${isThu?'Thu':'Chi'}</td>
+          <td>${esc(nm(pt,p.party))}</td>
+          <td>${esc(dc||(p.src==='debt'?'Công nợ':'—'))}</td>
+          <td>${esc(p.note||'')}</td>
+          <td class="n">${isThu?fmt(p.amount):''}</td>
+          <td class="n">${!isThu?fmt(p.amount):''}</td>
+        </tr>`;
+      }).join(''):`<tr><td colspan="9" style="text-align:center;color:#666">Không có phiếu thu / phiếu chi nào</td></tr>`}
+      <tr class="t"><td colspan="7">Tổng cộng (${list.length} phiếu) · Chênh lệch: ${fmt(net)} đ</td><td class="n">${fmt(sumThu)}</td><td class="n">${fmt(sumChi)}</td></tr>
+    </table>
+    <div style="display:flex;justify-content:flex-end;margin-top:18px;font-size:13px">
+      <div style="text-align:center;min-width:190px">
+        <div style="color:#555;font-size:12px">Ngày ${today()}</div>
+        <b>Người lập biểu</b>
+        <div style="color:#666;font-size:11.5px">(Ký, ghi rõ họ tên)</div>
+        <div style="height:46px"></div>
+      </div>
+    </div>`;
+}
+
+function openPrintModal(html,pdfFilename){
+  const old=$('#prt');if(old)old.remove();
+  const o=document.createElement('div');o.id='prt';
+  o.innerHTML=`<div class="noprint row" style="margin-bottom:12px">
+    <button class="b" onclick="window.print()">🖨 In / Lưu PDF</button>
+    <button class="b sec" id="prtPdfBtn">📄 Xuất file PDF</button>
+    <button class="l" onclick="this.closest('#prt').remove()">Đóng</button>
+  </div><div class="prt-sheet">${html}</div>`;
+  document.body.appendChild(o);
+  const pb=$('#prtPdfBtn');
+  if(pb)pb.onclick=()=>exportHtmlToPdf(html,pdfFilename);
+}
+
+function printPay(id){
+  const p=db.pay.find(x=>x.id==id);
+  if(!p)return toast('Không tìm thấy phiếu');
+  const fn=`phieu-${p.type==='so'?'thu':'chi'}-${(p.code||p.id).replace(/[^a-zA-Z0-9_-]/g,'')}.pdf`;
+  openPrintModal(buildPayReceiptHtml(p),fn);
+}
+
+function printPayList(){
+  const list=getFilteredPay();
+  if(!list.length)return toast('Không có phiếu nào để in');
+  openPrintModal(buildPayListHtml(list),'danh-sach-thu-chi-'+today()+'.pdf');
+}
+
+async function exportHtmlToPdf(html,filename){
+  const d=await claude.use('downloads');if(!d)return toast('Không hỗ trợ tải file');
+  if(!window.html2canvas||!window.jspdf)return toast('Thư viện PDF chưa tải xong, thử lại sau');
+  toast('Đang tạo PDF...');
+  const wrap=document.createElement('div');
+  wrap.className='prt-sheet';
+  wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:24px;box-sizing:border-box;z-index:-1;--bg:#fff;--card:#fff;--card2:#f5f5f5;--tx:#000;--mu:#444;--bd:#bbb;--ac2:#eee;--ok:#12b76a;--dg:#d92d20;--wn:#d97706';
+  wrap.innerHTML=html;
+  document.body.appendChild(wrap);
+  try{
+    const imgs=[...wrap.querySelectorAll('img')];
+    await Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=res;im.onerror=res})));
+    const c=await html2canvas(wrap,{scale:2,backgroundColor:'#fff',useCORS:true});
+    const pdf=new window.jspdf.jsPDF('p','mm','a4'),W=190,H=c.height*W/c.width,PH=277,img=c.toDataURL('image/jpeg',.92);
+    for(let y=0,p=0;y<H;y+=PH,p++){if(p)pdf.addPage();pdf.addImage(img,'JPEG',10,10-y,W,H);pdf.setFillColor(255,255,255);pdf.rect(0,0,210,10,'F');pdf.rect(0,287,210,10,'F')}
+    await d.save({filename,data:pdf.output('blob')});
+    toast('Đã xuất file PDF');
+  }catch(e){toast('Không tạo được PDF: '+(e.message||e.code||''))}
+  finally{wrap.remove()}
+}
+
+function exportPayPdf(id){
+  const p=db.pay.find(x=>x.id==id);
+  if(!p)return toast('Không tìm thấy phiếu');
+  const fn=`phieu-${p.type==='so'?'thu':'chi'}-${(p.code||p.id).replace(/[^a-zA-Z0-9_-]/g,'')}.pdf`;
+  exportHtmlToPdf(buildPayReceiptHtml(p),fn);
+}
+
+function exportPayListPdf(){
+  const list=getFilteredPay();
+  if(!list.length)return toast('Không có phiếu nào để xuất PDF');
+  exportHtmlToPdf(buildPayListHtml(list),'danh-sach-thu-chi-'+today()+'.pdf');
+}
 
 /* ===== Tồn kho & Tra serial ===== */
 async function allDocs(t){if(!cloud)return db[t];const o=[];for(const y of new Set([...YS,Y])){if(y==Y)o.push(...db[t]);else{const q=await cloud.collection(t+'_'+y).get();q.docs.forEach(z=>o.push(z.data()))}}return o}
