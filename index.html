@@ -1690,7 +1690,7 @@ function hist(t){
    if(histFilter==='debt')return tot(d.lines)-(PM[d.id]||0)>0;
    return true;
  });
- $('#hist').innerHTML=`<input placeholder="🔍 Tìm theo mã phiếu, tên, hàng hoá, serial..." oninput="tfb(this)" style="margin-bottom:10px">`+
+ $('#hist').innerHTML=`<input placeholder="🔍 Tìm theo mã phiếu, tên, hàng hoá, serial, ghi chú..." oninput="tfb(this)" style="margin-bottom:10px">`+
   `<div class="tw desktop-only"><table><thead><tr><th>Ảnh</th><th>Tên hàng</th><th class="n">SL</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th><th>Serial</th><th>Ghi chú</th></tr></thead>`+
   (list.length?list.map(d=>{const T=tot(d.lines),pd=PM[d.id]||0,rem=T-pd;
    return `<tbody><tr class="s"><td colspan="7"><div class="row" style="justify-content:space-between"><span><b>${esc(d.code||'—')}</b> · ${d.date} · ${esc(nm(po?'sup':'cus',d.party))} ${rem>0?`<span class="badge wn">Nợ ${fmt(rem)} đ</span>`:`<span class="badge ok">Đã trả đủ</span>`}</span><span style="white-space:nowrap"><button class="l" onclick="editDoc('${t}','${d.id}')">Sửa</button><button class="l" onclick="printDoc('${t}','${d.id}')">In</button><button class="l d" onclick="delDoc('${t}','${d.id}')">Xoá</button></span></div></td></tr>`+
@@ -1702,7 +1702,7 @@ function hist(t){
         <div><b>${esc(d.code||'—')}</b> · ${d.date}<div style="font-weight:600">${esc(nm(po?'sup':'cus',d.party))}</div></div>
         <div style="text-align:right"><b>${fmt(T)} đ</b><div>${rem>0?`<span class="badge wn">Nợ ${fmt(rem)}</span>`:`<span class="badge ok">Trả đủ</span>`}</div></div>
       </div>
-      <div class="mu">${d.lines.map(x=>`<div>• ${esc(nm('goods',x.g))} ×${x.q} (${fmt(x.q*x.p)} đ)${x.sr&&x.sr.length?' · SN: '+esc(x.sr.join(', ')):''}</div>`).join('')}</div>
+      <div class="mu">${d.lines.map(x=>`<div>• ${esc(nm('goods',x.g))} ×${x.q} (${fmt(x.q*x.p)} đ)${x.sr&&x.sr.length?' · SN: '+esc(x.sr.join(', ')):''}${x.nt?`<div style="padding-left:10px">📝 ${esc(x.nt)}</div>`:''}</div>`).join('')}</div>
       <div class="m-card-act">
         <button class="b sec sm" onclick="editDoc('${t}','${d.id}')">✏️ Sửa</button>
         <button class="b sec sm" onclick="printDoc('${t}','${d.id}')">🖨 In</button>
