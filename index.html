@@ -321,8 +321,14 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
   font-weight:600;box-shadow:var(--sh-lg);max-width:90vw;text-align:center;
 }
 
-#prt{position:fixed;inset:0;z-index:90;background:#fff;color:#000;overflow:auto;padding:20px;--tx:#000;--mu:#444;--bd:#bbb;--ac2:#eee;--card2:#f3f4f6}
-#prt th,#prt td,.prt-sheet th,.prt-sheet td{color:#000;border-color:#bbb}
+#prt{position:fixed;inset:0;z-index:90;background:#fff;color:#000;overflow:auto;padding:20px;--tx:#000;--mu:#000;--bd:#000;--ac2:#fff;--card2:#fff}
+#prt th,#prt td,.prt-sheet th,.prt-sheet td{color:#000;border:1px solid #111;background:#fff;padding:7px 9px;font-size:13.5px;line-height:1.4}
+.prt-sheet{max-width:820px;margin:0 auto;background:#fff;color:#000;font:14px/1.5 Arial,"Segoe UI",Roboto,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.prt-sheet *{color:#000}
+.prt-sheet table{border-collapse:collapse;width:100%;margin-top:8px}
+.prt-sheet th{font-weight:700;border-bottom:2px solid #000;background:#fff}
+.prt-sheet tr.t td{font-weight:700;border-top:2px solid #000;background:#fff}
+.prt-sheet img{image-rendering:crisp-edges}
 .pay-fil{display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:10px;margin-bottom:10px}
 @media(max-width:899px){.pay-fil{grid-template-columns:1fr 1fr}.pay-fil .pf-q{grid-column:1/-1}.pay-fil .pf-pt{grid-column:1/-1}}
 
@@ -355,12 +361,19 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
   .fg{grid-template-columns:1fr}
   .drawer-grid{grid-template-columns:repeat(2,1fr)}
 }
+@page{margin:10mm}
 @media print{
   .sidebar,header.topbar,.bnav,#fil,#toast,.modal-bg,.no-print{display:none!important}
+  body{background:#fff!important;color:#000!important}
   body>*:not(#prt){display:none!important}
-  #prt{position:static;overflow:visible;padding:0}
+  #prt{position:static;overflow:visible;padding:0;background:#fff!important}
+  .prt-sheet{max-width:none;width:100%;margin:0;color:#000!important}
+  .prt-sheet *,.prt-sheet th,.prt-sheet td{color:#000!important;background:#fff!important}
+  .prt-sheet th,.prt-sheet td{border:1px solid #000!important}
+  .prt-sheet th{border-bottom:2px solid #000!important}
+  .prt-sheet tr.t td{border-top:2px solid #000!important}
   .noprint{display:none!important}
-  :root:not([data-theme="light"]),:root{--bg:#fff;--card:#fff;--card2:#f5f5f5;--tx:#000;--mu:#444;--bd:#bbb;--ac2:#eee;color-scheme:light}
+  :root:not([data-theme="light"]),:root{--bg:#fff;--card:#fff;--card2:#fff;--tx:#000;--mu:#000;--bd:#000;--ac2:#fff;color-scheme:light}
   .card{border:0;box-shadow:none;padding:0}
   tr{break-inside:avoid}
 }
@@ -1271,12 +1284,12 @@ function shopHeaderHtml(s){
   s=s||db.shop||{};
   if(!s.name&&!s.addr&&!s.phone&&!s.tax&&!s.logo&&!s.slogan)return '';
   const meta=[s.addr?'Địa chỉ: '+esc(s.addr):'',s.phone?'ĐT: '+esc(s.phone):'',s.email?'Email: '+esc(s.email):'',s.tax?'MST: '+esc(s.tax):''].filter(Boolean);
-  return `<div style="display:flex;align-items:center;gap:12px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid #222">
-    ${s.logo?`<img src="${s.logo}" alt="" style="width:64px;height:64px;object-fit:contain;border-radius:6px;flex-shrink:0">`:''}
+  return `<div style="display:flex;align-items:center;gap:12px;padding-bottom:10px;margin-bottom:12px;border-bottom:2px solid #000;color:#000">
+    ${s.logo?`<img src="${s.logo}" alt="" style="width:68px;height:68px;object-fit:contain;border-radius:6px;flex-shrink:0">`:''}
     <div style="flex:1;min-width:0">
-      ${s.name?`<div style="font-size:17px;font-weight:800;text-transform:uppercase;line-height:1.25">${esc(s.name)}</div>`:''}
-      ${s.slogan?`<div style="font-size:12.5px;color:#444;margin-top:2px">${esc(s.slogan)}</div>`:''}
-      ${meta.length?`<div style="font-size:12px;color:#333;margin-top:3px">${meta.join(' · ')}</div>`:''}
+      ${s.name?`<div style="font-size:18px;font-weight:800;text-transform:uppercase;line-height:1.25;color:#000">${esc(s.name)}</div>`:''}
+      ${s.slogan?`<div style="font-size:13px;color:#000;margin-top:2px">${esc(s.slogan)}</div>`:''}
+      ${meta.length?`<div style="font-size:12.5px;color:#000;margin-top:3px">${meta.join(' · ')}</div>`:''}
     </div>
   </div>`;
 }
@@ -1284,23 +1297,23 @@ function shopHeaderHtml(s){
 function shopFooterHtml(s,po){
   s=s||db.shop||{};
   const hasPay=!!(s.bank||s.qr);
-  return `<div style="margin-top:16px">
-    ${hasPay?`<div style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #bbb;border-radius:6px;margin-bottom:14px;background:#fafafa">
-      ${s.qr?`<img src="${s.qr}" alt="" style="width:84px;height:84px;object-fit:contain;flex-shrink:0">`:''}
-      <div style="font-size:12.5px;line-height:1.5;white-space:pre-line">${s.bank?`<b>Thông tin thanh toán:</b>\n${esc(s.bank)}`:'<b>Quét mã QR để thanh toán</b>'}</div>
+  return `<div style="margin-top:16px;color:#000">
+    ${hasPay?`<div style="display:flex;align-items:center;gap:12px;padding:10px;border:1.5px solid #000;border-radius:6px;margin-bottom:14px;background:#fff">
+      ${s.qr?`<img src="${s.qr}" alt="" style="width:88px;height:88px;object-fit:contain;flex-shrink:0;image-rendering:crisp-edges">`:''}
+      <div style="font-size:13px;line-height:1.5;white-space:pre-line;color:#000">${s.bank?`<b>Thông tin thanh toán:</b>\n${esc(s.bank)}`:'<b>Quét mã QR để thanh toán</b>'}</div>
     </div>`:''}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;margin:14px 0 18px;font-size:13px">
-      <div><b>${po?'Nhà cung cấp':'Khách hàng'}</b><div style="color:#666;font-size:11.5px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:44px"></div></div>
-      <div><b>Người lập phiếu</b><div style="color:#666;font-size:11.5px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:44px"></div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;margin:14px 0 18px;font-size:13.5px;color:#000">
+      <div><b>${po?'Nhà cung cấp':'Khách hàng'}</b><div style="color:#000;font-size:12px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:48px"></div></div>
+      <div><b>Người lập phiếu</b><div style="color:#000;font-size:12px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:48px"></div></div>
     </div>
-    ${s.footer?`<div style="text-align:center;font-size:12.5px;font-style:italic;color:#333;border-top:1px dashed #bbb;padding-top:8px">${esc(s.footer)}</div>`:''}
+    ${s.footer?`<div style="text-align:center;font-size:13px;font-style:italic;color:#000;border-top:1px dashed #000;padding-top:8px">${esc(s.footer)}</div>`:''}
   </div>`;
 }
 
 function shopReportHeader(){
   const s=db.shop||{};
   if(!s.name&&!s.addr&&!s.phone)return '';
-  return `<div style="padding-bottom:8px;margin-bottom:10px;border-bottom:1px solid var(--bd);font-size:12.5px"><b>${esc(s.name||'')}</b>${s.phone?' · ĐT: '+esc(s.phone):''}${s.addr?' · '+esc(s.addr):''}</div>`;
+  return `<div style="padding-bottom:8px;margin-bottom:10px;border-bottom:1.5px solid #000;font-size:13px;color:#000"><b>${esc(s.name||'')}</b>${s.phone?' · ĐT: '+esc(s.phone):''}${s.addr?' · '+esc(s.addr):''}</div>`;
 }
 
 function updateShopPreview(){
@@ -1324,7 +1337,7 @@ function pickShopImg(k,e){
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const r=new FileReader();
   r.onload=()=>{const im=new Image();im.onload=()=>{
-    const max=k==='qr'?320:240,scale=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    const max=k==='qr'?480:360,scale=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
     c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);
     const data=c.toDataURL('image/png');
@@ -1423,12 +1436,12 @@ function shopTab(){
   updateShopPreview();
 }
 
-function printDoc(t,id){const d=find(t,id),po=t=='po',P=find(po?'sup':'cus',d.party),T=tot(d.lines),pd=paid(id,t),o=document.createElement('div');o.id='prt';
- o.innerHTML=`<div class="noprint row" style="margin-bottom:12px"><button class="b" onclick="window.print()">🖨 In / Lưu PDF</button><button class="l" onclick="this.closest('#prt').remove()">Đóng</button></div>`+
- shopHeaderHtml()+
- `<h2 style="text-align:center;margin:0">${po?'PHIẾU MUA HÀNG':'PHIẾU BÁN HÀNG'}</h2><p style="text-align:center;margin:4px 0 12px">Số: ${esc(d.code||'')} · Ngày: ${d.date}</p><p>${po?'Nhà cung cấp':'Khách hàng'}: <b>${esc(P.name||'')}</b>${P.phone?' · ĐT: '+esc(P.phone):''}${P.addr?'<br>Địa chỉ: '+esc(P.addr):''}</p><table><tr><th>STT</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Số lượng</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th></tr>${d.lines.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(nm('goods',x.g))}${x.nt?`<br><i>${esc(x.nt)}</i>`:''}${(x.sr||[]).length?`<br><small>SN: ${esc(x.sr.join(', '))}</small>`:''}</td><td>${esc(find('goods',x.g).unit||'')}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmt(x.p)}</td><td class="n">${fmt(x.q*x.p)}</td></tr>`).join('')}<tr class="t"><td colspan="5">Tổng cộng</td><td class="n">${fmt(T)}</td></tr><tr><td colspan="5">Đã thanh toán</td><td class="n">${fmt(pd)}</td></tr><tr class="t"><td colspan="5">Còn lại</td><td class="n">${fmt(T-pd)}</td></tr></table>`+
+function printDoc(t,id){const d=find(t,id),po=t=='po',P=find(po?'sup':'cus',d.party),T=tot(d.lines),pd=paid(id,t);
+ const html=shopHeaderHtml()+
+ `<h2 style="text-align:center;margin:4px 0 0;font-size:20px;color:#000">${po?'PHIẾU MUA HÀNG':'PHIẾU BÁN HÀNG'}</h2><p style="text-align:center;margin:4px 0 12px;color:#000;font-size:13.5px">Số: <b>${esc(d.code||'')}</b> · Ngày: <b>${d.date}</b></p><p style="color:#000;font-size:14px;margin:0 0 10px">${po?'Nhà cung cấp':'Khách hàng'}: <b>${esc(P.name||'')}</b>${P.phone?' · ĐT: '+esc(P.phone):''}${P.addr?'<br>Địa chỉ: '+esc(P.addr):''}</p><table><tr><th>STT</th><th>Tên hàng</th><th>ĐVT</th><th class="n">Số lượng</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th></tr>${d.lines.map((x,i)=>`<tr><td>${i+1}</td><td><b>${esc(nm('goods',x.g))}</b>${x.nt?`<br><i>${esc(x.nt)}</i>`:''}${(x.sr||[]).length?`<br><small>SN: ${esc(x.sr.join(', '))}</small>`:''}</td><td>${esc(find('goods',x.g).unit||'')}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmt(x.p)}</td><td class="n"><b>${fmt(x.q*x.p)}</b></td></tr>`).join('')}<tr class="t"><td colspan="5">Tổng cộng</td><td class="n">${fmt(T)}</td></tr><tr><td colspan="5">Đã thanh toán</td><td class="n">${fmt(pd)}</td></tr><tr class="t"><td colspan="5">Còn lại</td><td class="n">${fmt(T-pd)}</td></tr></table>`+
  shopFooterHtml(db.shop,po);
- document.body.appendChild(o)}
+ const fn=`${po?'phieu-mua':'phieu-ban'}-${(d.code||d.id).replace(/[^a-zA-Z0-9_-]/g,'')}.pdf`;
+ openPrintModal(html,fn)}
 
 function hist(t){
  const po=t=='po',PM=docPaidMap(t);
@@ -1878,26 +1891,26 @@ function buildPayReceiptHtml(p){
   const hasPay=!!(s.bank||s.qr);
   const reason=p.note||(dc?'Thanh toán phiếu '+dc:(isThu?'Thu tiền khách hàng':'Thanh toán tiền cho nhà cung cấp'));
   return shopHeaderHtml()+`
-    <h2 style="text-align:center;margin:4px 0 0;font-size:20px;letter-spacing:.5px">${isThu?'PHIẾU THU':'PHIẾU CHI'}</h2>
-    <p style="text-align:center;margin:4px 0 14px;color:#444">Số: <b>${esc(p.code||'—')}</b> · Ngày: <b>${esc(p.date||'')}</b></p>
+    <h2 style="text-align:center;margin:4px 0 0;font-size:21px;letter-spacing:.5px;color:#000">${isThu?'PHIẾU THU':'PHIẾU CHI'}</h2>
+    <p style="text-align:center;margin:4px 0 14px;color:#000;font-size:13.5px">Số: <b>${esc(p.code||'—')}</b> · Ngày: <b>${esc(p.date||'')}</b></p>
     <table>
       <tr><th style="width:190px">${isThu?'Người nộp tiền':'Người nhận tiền'}</th><td><b>${esc(P.name||'—')}</b>${P.phone?' · ĐT: '+esc(P.phone):''}${P.addr?'<br>Địa chỉ: '+esc(P.addr):''}</td></tr>
       <tr><th>Đối tượng</th><td>${isThu?'Khách hàng':'Nhà cung cấp'}${P.code?' ('+esc(P.code)+')':''}</td></tr>
       <tr><th>Lý do ${isThu?'thu':'chi'}</th><td>${esc(reason)}</td></tr>
       ${dc?`<tr><th>Chứng từ liên quan</th><td>Phiếu ${isThu?'bán':'mua'} hàng <b>${esc(dc)}</b>${docObj&&docObj.date?' (ngày '+esc(docObj.date)+')':''}</td></tr>`:''}
-      <tr><th>Số tiền</th><td><b style="font-size:17px">${fmt(p.amount)} đ</b></td></tr>
-      <tr><th>Bằng chữ</th><td><i>${esc(docTien(p.amount))}</i></td></tr>
+      <tr><th>Số tiền</th><td><b style="font-size:18px;color:#000">${fmt(p.amount)} đ</b></td></tr>
+      <tr><th>Bằng chữ</th><td><i><b>${esc(docTien(p.amount))}</b></i></td></tr>
     </table>
-    <div style="margin-top:16px">
-      ${hasPay?`<div style="display:flex;align-items:center;gap:12px;padding:10px;border:1px solid #bbb;border-radius:6px;margin-bottom:14px;background:#fafafa">
-        ${s.qr?`<img src="${s.qr}" alt="" style="width:80px;height:80px;object-fit:contain;flex-shrink:0">`:''}
-        <div style="font-size:12.5px;line-height:1.5;white-space:pre-line">${s.bank?`<b>Thông tin thanh toán:</b>\n${esc(s.bank)}`:'<b>Quét mã QR để thanh toán</b>'}</div>
+    <div style="margin-top:16px;color:#000">
+      ${hasPay?`<div style="display:flex;align-items:center;gap:12px;padding:10px;border:1.5px solid #000;border-radius:6px;margin-bottom:14px;background:#fff">
+        ${s.qr?`<img src="${s.qr}" alt="" style="width:88px;height:88px;object-fit:contain;flex-shrink:0;image-rendering:crisp-edges">`:''}
+        <div style="font-size:13px;line-height:1.5;white-space:pre-line;color:#000">${s.bank?`<b>Thông tin thanh toán:</b>\n${esc(s.bank)}`:'<b>Quét mã QR để thanh toán</b>'}</div>
       </div>`:''}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;margin:14px 0 18px;font-size:13px">
-        <div><b>${isThu?'Người nộp tiền':'Người nhận tiền'}</b><div style="color:#666;font-size:11.5px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:50px"></div></div>
-        <div><b>Người lập phiếu / Thủ quỹ</b><div style="color:#666;font-size:11.5px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:50px"></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:center;margin:14px 0 18px;font-size:13.5px;color:#000">
+        <div><b>${isThu?'Người nộp tiền':'Người nhận tiền'}</b><div style="color:#000;font-size:12px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:52px"></div></div>
+        <div><b>Người lập phiếu / Thủ quỹ</b><div style="color:#000;font-size:12px;margin-top:2px">(Ký, ghi rõ họ tên)</div><div style="height:52px"></div></div>
       </div>
-      ${s.footer?`<div style="text-align:center;font-size:12.5px;font-style:italic;color:#333;border-top:1px dashed #bbb;padding-top:8px">${esc(s.footer)}</div>`:''}
+      ${s.footer?`<div style="text-align:center;font-size:13px;font-style:italic;color:#000;border-top:1px dashed #000;padding-top:8px">${esc(s.footer)}</div>`:''}
     </div>`;
 }
 
@@ -1913,9 +1926,9 @@ function buildPayListHtml(list){
   meta.push('In ngày '+today());
 
   return shopHeaderHtml()+`
-    <h2 style="text-align:center;margin:4px 0 0;font-size:19px">${title}</h2>
-    <p style="text-align:center;margin:4px 0 10px;color:#444;font-size:12.5px">${esc(meta.join(' · '))}</p>
-    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 10px;background:#f5f5f5;border:1px solid #bbb;border-radius:6px;margin-bottom:10px;font-size:12.5px">
+    <h2 style="text-align:center;margin:4px 0 0;font-size:20px;color:#000">${title}</h2>
+    <p style="text-align:center;margin:4px 0 10px;color:#000;font-size:13px">${esc(meta.join(' · '))}</p>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 12px;background:#fff;border:1.5px solid #000;border-radius:6px;margin-bottom:10px;font-size:13px;color:#000">
       <span>Số phiếu: <b>${list.length}</b></span>
       <span>Tổng thu: <b>${fmt(sumThu)} đ</b></span>
       <span>Tổng chi: <b>${fmt(sumChi)} đ</b></span>
@@ -1933,18 +1946,18 @@ function buildPayListHtml(list){
           <td>${esc(nm(pt,p.party))}</td>
           <td>${esc(dc||(p.src==='debt'?'Công nợ':'—'))}</td>
           <td>${esc(p.note||'')}</td>
-          <td class="n">${isThu?fmt(p.amount):''}</td>
-          <td class="n">${!isThu?fmt(p.amount):''}</td>
+          <td class="n"><b>${isThu?fmt(p.amount):''}</b></td>
+          <td class="n"><b>${!isThu?fmt(p.amount):''}</b></td>
         </tr>`;
-      }).join(''):`<tr><td colspan="9" style="text-align:center;color:#666">Không có phiếu thu / phiếu chi nào</td></tr>`}
+      }).join(''):`<tr><td colspan="9" style="text-align:center;color:#000">Không có phiếu thu / phiếu chi nào</td></tr>`}
       <tr class="t"><td colspan="7">Tổng cộng (${list.length} phiếu) · Chênh lệch: ${fmt(net)} đ</td><td class="n">${fmt(sumThu)}</td><td class="n">${fmt(sumChi)}</td></tr>
     </table>
-    <div style="display:flex;justify-content:flex-end;margin-top:18px;font-size:13px">
-      <div style="text-align:center;min-width:190px">
-        <div style="color:#555;font-size:12px">Ngày ${today()}</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:18px;font-size:13.5px;color:#000">
+      <div style="text-align:center;min-width:200px">
+        <div style="color:#000;font-size:12.5px">Ngày ${today()}</div>
         <b>Người lập biểu</b>
-        <div style="color:#666;font-size:11.5px">(Ký, ghi rõ họ tên)</div>
-        <div style="height:46px"></div>
+        <div style="color:#000;font-size:12px">(Ký, ghi rõ họ tên)</div>
+        <div style="height:48px"></div>
       </div>
     </div>`;
 }
@@ -1978,18 +1991,19 @@ function printPayList(){
 async function exportHtmlToPdf(html,filename){
   const d=await claude.use('downloads');if(!d)return toast('Không hỗ trợ tải file');
   if(!window.html2canvas||!window.jspdf)return toast('Thư viện PDF chưa tải xong, thử lại sau');
-  toast('Đang tạo PDF...');
+  toast('Đang tạo PDF sắc nét...');
   const wrap=document.createElement('div');
   wrap.className='prt-sheet';
-  wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:24px;box-sizing:border-box;z-index:-1;--bg:#fff;--card:#fff;--card2:#f5f5f5;--tx:#000;--mu:#444;--bd:#bbb;--ac2:#eee;--ok:#12b76a;--dg:#d92d20;--wn:#d97706';
+  wrap.style.cssText='position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:22px;box-sizing:border-box;z-index:-1;--bg:#fff;--card:#fff;--card2:#fff;--tx:#000;--mu:#000;--bd:#000;--ac2:#fff;--ok:#000;--dg:#000;--wn:#000';
   wrap.innerHTML=html;
   document.body.appendChild(wrap);
   try{
     const imgs=[...wrap.querySelectorAll('img')];
     await Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=res;im.onerror=res})));
-    const c=await html2canvas(wrap,{scale:2,backgroundColor:'#fff',useCORS:true});
-    const pdf=new window.jspdf.jsPDF('p','mm','a4'),W=190,H=c.height*W/c.width,PH=277,img=c.toDataURL('image/jpeg',.92);
-    for(let y=0,p=0;y<H;y+=PH,p++){if(p)pdf.addPage();pdf.addImage(img,'JPEG',10,10-y,W,H);pdf.setFillColor(255,255,255);pdf.rect(0,0,210,10,'F');pdf.rect(0,287,210,10,'F')}
+    const sc=wrap.scrollHeight>3500?2:3;
+    const c=await html2canvas(wrap,{scale:sc,backgroundColor:'#fff',useCORS:true});
+    const pdf=new window.jspdf.jsPDF('p','mm','a4'),W=190,H=c.height*W/c.width,PH=277,img=c.toDataURL('image/png');
+    for(let y=0,p=0;y<H;y+=PH,p++){if(p)pdf.addPage();pdf.addImage(img,'PNG',10,10-y,W,H,undefined,'FAST');pdf.setFillColor(255,255,255);pdf.rect(0,0,210,10,'F');pdf.rect(0,287,210,10,'F')}
     await d.save({filename,data:pdf.output('blob')});
     toast('Đã xuất file PDF');
   }catch(e){toast('Không tạo được PDF: '+(e.message||e.code||''))}
@@ -2139,11 +2153,12 @@ function supOf(g,date){const P=db.po.filter(d=>d.lines.some(x=>x.g==g)).sort((a,
  if(!P.length)return '';const before=P.filter(d=>d.date<=date);return (before.length?before[before.length-1]:P[0]).party}
 async function exportPdf(){const d=await claude.use('downloads');if(!d)return toast('Không hỗ trợ tải file');
  if(!window.html2canvas||!window.jspdf)return toast('Thư viện PDF chưa tải xong, thử lại sau');
- toast('Đang tạo PDF...');
- try{const c=await html2canvas($('#out'),{scale:2,backgroundColor:'#fff',onclone:doc=>{const s=doc.documentElement.style;[['--bg','#fff'],['--card','#fff'],['--card2','#f5f5f5'],['--tx','#000'],['--mu','#444'],['--bd','#bbb'],['--ac2','#eee']].forEach(v=>s.setProperty(v[0],v[1]))}});
-  const pdf=new window.jspdf.jsPDF('p','mm','a4'),W=190,H=c.height*W/c.width,PH=277,img=c.toDataURL('image/jpeg',.92);
-  for(let y=0,p=0;y<H;y+=PH,p++){if(p)pdf.addPage();pdf.addImage(img,'JPEG',10,10-y,W,H);pdf.setFillColor(255,255,255);pdf.rect(0,0,210,10,'F');pdf.rect(0,287,210,10,'F')}
-  await d.save({filename:'bao-cao-'+today()+'.pdf',data:pdf.output('blob')})}catch(e){toast('Không tạo được PDF: '+(e.message||e.code||''))}}
+ toast('Đang tạo PDF sắc nét...');
+ try{const out=$('#out'),sc=out&&out.scrollHeight>3500?2:3;
+  const c=await html2canvas(out,{scale:sc,backgroundColor:'#fff',onclone:doc=>{const s=doc.documentElement.style;[['--bg','#fff'],['--card','#fff'],['--card2','#fff'],['--tx','#000'],['--mu','#000'],['--bd','#111'],['--ac2','#fff']].forEach(v=>s.setProperty(v[0],v[1]));const o=doc.querySelector('#out');if(o){o.style.color='#000';o.querySelectorAll('th,td').forEach(e=>{e.style.color='#000';e.style.borderColor='#111';e.style.background='#fff'})}}});
+  const pdf=new window.jspdf.jsPDF('p','mm','a4'),W=190,H=c.height*W/c.width,PH=277,img=c.toDataURL('image/png');
+  for(let y=0,p=0;y<H;y+=PH,p++){if(p)pdf.addPage();pdf.addImage(img,'PNG',10,10-y,W,H,undefined,'FAST');pdf.setFillColor(255,255,255);pdf.rect(0,0,210,10,'F');pdf.rect(0,287,210,10,'F')}
+  await d.save({filename:'bao-cao-'+today()+'.pdf',data:pdf.output('blob')});toast('Đã xuất file PDF')}catch(e){toast('Không tạo được PDF: '+(e.message||e.code||''))}}
 async function exportCsv(){const d=await claude.use('downloads');if(!d)return toast('Không hỗ trợ tải file');
  const s=[...document.querySelectorAll('#out tr')].map(r=>[...r.children].map(c=>'"'+c.textContent.replace(/"/g,'""')+'"').join(',')).join('\n');
  try{await d.save({filename:'bao-cao-'+today()+'.csv',data:new Blob(['\ufeff'+s],{type:'text/csv'})})}catch(e){toast('Không tải được file')}}
