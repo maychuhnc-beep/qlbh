@@ -367,12 +367,12 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
 .prt-shop-hd.compact{gap:10px;padding-bottom:8px;margin-bottom:10px}
 .prt-shop-logo{width:64px;height:64px;object-fit:contain;flex-shrink:0;border-radius:4px}
 .prt-shop-hd.compact .prt-shop-logo{width:46px;height:46px}
-.prt-shop-name{font-size:17px;font-weight:800;text-transform:uppercase;letter-spacing:.3px;line-height:1.25}
+.prt-shop-name{font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;line-height:1.45}
 .prt-shop-hd.compact .prt-shop-name{font-size:15px}
 .prt-shop-slogan{font-size:12px;font-style:italic;margin-top:2px;line-height:1.35}
 .prt-shop-meta{font-size:12px;margin-top:3px;line-height:1.4}
 .prt-title-box{text-align:center;margin:2px 0 14px}
-.prt-title-box h2{margin:0;font-size:21px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;line-height:1.25}
+.prt-title-box h2{margin:0;font-size:21px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;line-height:1.4}
 .prt-title-box .prt-date{margin-top:3px;font-size:13px;font-style:italic}
 .prt-title-box .prt-no{margin-top:3px;font-size:12.5px}
 .prt-meta-box{
@@ -506,9 +506,9 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
   #prt{position:static!important;overflow:visible!important;padding:0!important;background:#fff!important}
   .prt-stage{padding:0!important;overflow:visible!important}
   .prt-sheet,.prt-sheet.landscape{
-    width:100%!important;max-width:none!important;margin:0!important;padding:0!important;
+    width:100%!important;max-width:none!important;margin:0!important;padding:4mm 0 0 0!important;
     border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#000!important;
-    font-size:10pt!important;line-height:1.4!important;
+    font-size:10pt!important;line-height:1.45!important;
   }
   .prt-sheet *,.prt-sheet th,.prt-sheet td,
   .prt-sheet tr.s td,.prt-sheet tr.t td,
@@ -793,7 +793,7 @@ function restore(ev){const f=ev.target.files[0];ev.target.value='';if(!f)return;
 
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const fmt=n=>(+n||0).toLocaleString('vi-VN');
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>{const t=String(s??'');return (t.normalize?t.normalize('NFC'):t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))};
 const find=(t,id)=>db[t].find(x=>x.id==id)||{};
 const nm=(t,id)=>find(t,id).name||'—';
 const today=()=>{const n=new Date(),p=x=>String(x).padStart(2,'0');return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())};
