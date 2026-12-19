@@ -367,7 +367,7 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
 .prt-shop-hd.compact{gap:10px;padding-bottom:8px;margin-bottom:10px}
 .prt-shop-logo{width:64px;height:64px;object-fit:contain;flex-shrink:0;border-radius:4px}
 .prt-shop-hd.compact .prt-shop-logo{width:46px;height:46px}
-.prt-shop-name{font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;line-height:1.45}
+.prt-shop-name{font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;line-height:1.38}
 .prt-shop-hd.compact .prt-shop-name{font-size:15px}
 .prt-shop-slogan{font-size:12px;font-style:italic;margin-top:2px;line-height:1.35}
 .prt-shop-meta{font-size:12px;margin-top:3px;line-height:1.4}
@@ -498,7 +498,7 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
   .fg{grid-template-columns:1fr}
   .drawer-grid{grid-template-columns:repeat(2,1fr)}
 }
-@page{margin:10mm}
+@page{margin:8mm 10mm 10mm 10mm}
 @media print{
   .app-shell,.sidebar,header.topbar,.bnav,#fil,#toast,.modal-bg,.no-print,.prt-bar,.noprint{display:none!important}
   html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important}
@@ -506,7 +506,7 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
   #prt{position:static!important;overflow:visible!important;padding:0!important;background:#fff!important}
   .prt-stage{padding:0!important;overflow:visible!important}
   .prt-sheet,.prt-sheet.landscape{
-    width:100%!important;max-width:none!important;margin:0!important;padding:4mm 0 0 0!important;
+    width:100%!important;max-width:none!important;margin:0!important;padding:2mm 0 0 0!important;
     border-radius:0!important;box-shadow:none!important;background:#fff!important;color:#000!important;
     font-size:10pt!important;line-height:1.45!important;
   }
@@ -2228,7 +2228,7 @@ function closePrintModal(){
 function setPrintPageOrient(landscape){
   let st=$('#prtPageStyle');
   if(!st){st=document.createElement('style');st.id='prtPageStyle';document.head.appendChild(st)}
-  st.textContent=`@page{size:A4 ${landscape?'landscape':'portrait'};margin:10mm}`;
+  st.textContent=`@page{size:A4 ${landscape?'landscape':'portrait'};margin:8mm 10mm 10mm 10mm}`;
 }
 
 function openPrintModal(html,pdfFilename,opts){
