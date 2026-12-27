@@ -237,10 +237,14 @@ tr.s td{background:var(--ac2);font-weight:700}
 tr.t td{font-weight:700;border-top:2px solid var(--bd);background:var(--card2)}
 img.th{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);cursor:zoom-in;flex-shrink:0}
 #pv{display:none;width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);cursor:zoom-in}
-.img-view-bg{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(62px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px))}
-.img-view-bar{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;background:rgba(15,23,42,.85);color:#fff}
-.img-view-cap{font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.img-view-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#fff}
+.img-view-bg{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.94);display:flex;flex-direction:column;padding-top:calc(54px + env(safe-area-inset-top,0px));padding-bottom:env(safe-area-inset-bottom,0px)}
+.img-view-bar{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:rgba(15,23,42,.92);color:#fff}
+.img-view-cap{font-weight:600;font-size:13.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.img-view-acts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.img-view-acts button{min-height:36px;padding:4px 9px;font-size:12.5px}
+.img-view-stage{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:12px;-webkit-overflow-scrolling:touch}
+.img-view-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;background:#fff;transition:width .12s ease}
+.img-view-img.zoomed{max-width:none;max-height:none;margin:auto}
 
 /* Banners & Alerts */
 .warn-bar{
@@ -620,6 +624,7 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
         <div class="mu">Trạng thái lưu trữ</div>
         <div id="sysSt" style="font-weight:700;margin-top:2px"></div>
         <div class="mu" id="sysBk" style="margin-top:4px"></div>
+        <div class="mu" id="sysImg" style="margin-top:2px"></div>
       </div>
 
       <div>
@@ -633,11 +638,14 @@ details.adv[open] summary{margin-bottom:10px;padding-bottom:8px;border-bottom:1p
 
       <div style="border-top:1px solid var(--bd);padding-top:12px;display:flex;flex-direction:column;gap:8px">
         <div style="font-weight:700;font-size:13px">Sao lưu & Khôi phục dữ liệu</div>
-        <p class="mu" style="margin:0">Dữ liệu lưu cục bộ trên trình duyệt của thiết bị này. Hãy sao lưu định kỳ ra file JSON để tránh mất dữ liệu.</p>
+        <p class="mu" style="margin:0">Dữ liệu lưu cục bộ trên trình duyệt của thiết bị này. Ảnh chụp mới (1600px) được lưu tách riêng để sao lưu số liệu luôn nhẹ và nhanh.</p>
         <div class="row">
-          <button class="b" style="flex:1" onclick="backup()">⬇ Sao lưu (.json)</button>
+          <button class="b" style="flex:1" onclick="backup(false)">⬇ Sao lưu số liệu</button>
+          <button class="b sec" style="flex:1" onclick="backup(true)">🖼 Sao lưu kèm ảnh</button>
+        </div>
+        <div class="row">
           <label class="b g" style="flex:1;flex-direction:row;justify-content:center;cursor:pointer;margin:0">
-            <span>⬆ Khôi phục</span>
+            <span>⬆ Khôi phục từ file JSON</span>
             <input type="file" accept=".json" onchange="restore(event);closeSysModal()" hidden>
           </label>
         </div>
@@ -741,11 +749,58 @@ async function init(){stat('Đang tải dữ liệu…');
  refreshBrand();fillYears();go('home');
  {const lb=+localStorage.getItem('qlbh_bk')||0;if((db.goods.length+db.po.length+db.so.length>0)&&Date.now()-lb>7*864e5)$('#bk').style.display='flex'}}
 
+/* ===== Kho ảnh riêng (img/<id> trong IndexedDB) ===== */
+const imgCache={};
+const isImgRef=s=>typeof s==='string'&&s.startsWith('img:');
+const imgRefId=s=>isImgRef(s)?s.slice(4):'';
+const imgPlaceholder='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="#e2e8f0"/></svg>');
+async function putImgData(data){
+  if(!cloud||!data||!data.startsWith('data:'))return data||'';
+  const id=uid();
+  await cloud.doc('img/'+id).set({id,data,t:Date.now()});
+  imgCache[id]=data;
+  return 'img:'+id;
+}
+async function getImgData(ref){
+  if(!ref)return '';
+  if(!isImgRef(ref))return ref;
+  const id=imgRefId(ref);
+  if(imgCache[id])return imgCache[id];
+  if(!cloud)return '';
+  try{
+    const r=await cloud.doc('img/'+id).get();
+    if(r.exists&&r.data()&&r.data().data){imgCache[id]=r.data().data;return imgCache[id]}
+  }catch(e){}
+  return '';
+}
+function imgTag(ref,alt,cls='th'){
+  if(!ref)return '';
+  const a=esc(alt||'Ảnh sản phẩm');
+  if(!isImgRef(ref))return `<img class="${cls}" src="${ref}" alt="${a}" title="Bấm để xem phóng to" onclick="viewImg(this)">`;
+  const id=imgRefId(ref),cached=imgCache[id];
+  return `<img class="${cls}" src="${cached||imgPlaceholder}" data-img-ref="${esc(ref)}" alt="${a}" title="Bấm để xem phóng to" onclick="viewImg(this)">`;
+}
+function hydrateImgs(root){
+  (root||document).querySelectorAll('img[data-img-ref]').forEach(im=>{
+    const ref=im.dataset.imgRef;if(!ref)return;
+    getImgData(ref).then(d=>{if(d&&im.dataset.imgRef===ref){im.src=d;im.removeAttribute('data-img-ref')}}).catch(()=>{});
+  });
+}
+
 function openSysModal(){
   applyTheme(getTheme());
   const lb=+localStorage.getItem('qlbh_bk')||0;
   $('#sysBk').textContent=lb?'Sao lưu gần nhất: '+new Date(lb).toLocaleString('vi-VN'):'Chưa từng sao lưu trên thiết bị này';
   $('#sysSt').textContent=$('#st').textContent;
+  const si=$('#sysImg');
+  if(si){
+    si.textContent=cloud?'Kho ảnh riêng: đang tính…':'Kho ảnh riêng: không khả dụng (localStorage)';
+    if(cloud)cloud.collection('img').get().then(q=>{
+      const bytes=q.docs.reduce((s,z)=>{const d=z.data();return s+((d&&d.data?d.data.length:0)*0.75)},0);
+      const mb=(bytes/1048576).toFixed(bytes<1048576?2:1).replace('.',',');
+      if($('#sysImg'))$('#sysImg').textContent=q.docs.length?`Kho ảnh riêng: ${q.docs.length} ảnh (~${mb} MB)`:'Kho ảnh riêng: 0 ảnh';
+    }).catch(()=>{if($('#sysImg'))$('#sysImg').textContent='Kho ảnh riêng: không đọc được'});
+  }
   $('#sysModal').classList.add('open');
 }
 function closeSysModal(){$('#sysModal').classList.remove('open')}
@@ -772,7 +827,8 @@ function wipeAsk(){if($('#wipe'))return;const o=document.createElement('div');o.
 async function wipeGo(){const b=$('#wgo');b.disabled=true;b.textContent='Đang xoá…';
  try{if(cloud){await busy;const del=async c=>{const q=await cloud.collection(c).get();for(const x of q.docs){const d=x.data();if(d&&d.id)await cloud.doc(c+'/'+d.id).delete()}};
    for(const c of MS)await del(c);for(const y of new Set([...YS,Y])){for(const t of YT)await del(t+'_'+y);try{await cloud.doc('bal/'+y).delete()}catch(e){}}
-   for(const t of YT)await del(t);try{await cloud.doc('meta/years').delete()}catch(e){}try{await cloud.doc('meta/shop').delete()}catch(e){}}
+   for(const t of YT)await del(t);await del('img');try{await cloud.doc('meta/years').delete()}catch(e){}try{await cloud.doc('meta/shop').delete()}catch(e){}}
+  Object.keys(imgCache).forEach(k=>delete imgCache[k]);
   T.forEach(t=>db[t]=[]);db.shop={};snap={};OB={po:{},so:{}};YS=cloud?[Y]:[];cur={};ret=pre=null;
   if(cloud)await cloud.doc('meta/years').set({list:YS});else{try{localStorage.removeItem('qlbh')}catch(e){}}
   try{localStorage.removeItem('qlbh_bk')}catch(e){}
@@ -780,20 +836,33 @@ async function wipeGo(){const b=$('#wgo');b.disabled=true;b.textContent='Đang x
   $('#wipe').remove();refreshBrand();fillYears();stat('Đã xoá toàn bộ dữ liệu');go('home');toast('Đã xoá toàn bộ dữ liệu')}
  catch(e){b.disabled=false;b.textContent='Xác nhận xoá';toast('Lỗi khi xoá: '+(e.message||e.code||''))}}
 
-async function backup(){const d=await claude.use('downloads');if(!d)return toast('Không hỗ trợ tải file');stat('Đang gom dữ liệu các năm…');
+async function backup(withImages){const d=await claude.use('downloads');if(!d)return toast('Không hỗ trợ tải file');stat(withImages?'Đang gom dữ liệu và ảnh…':'Đang gom dữ liệu các năm…');
  try{const o={goods:db.goods,sup:db.sup,cus:db.cus,po:[],so:[],pay:[],shop:db.shop||{}};
   if(cloud){for(const y of YS)for(const t of YT){if(y==Y)o[t].push(...db[t]);else{const q=await cloud.collection(t+'_'+y).get();q.docs.forEach(s=>o[t].push(s.data()))}}}else YT.forEach(t=>o[t]=db[t]);
-  await d.save({filename:'sao-luu-'+today()+'.json',data:JSON.stringify(o)});stat('💾 Đã tạo file sao lưu');try{localStorage.setItem('qlbh_bk',Date.now())}catch(e){}$('#bk').style.display='none';toast('Đã tải xuống file sao lưu')}catch(e){toast('Không tải được file')}}
+  let imgCount=0;
+  if(withImages&&cloud){const q=await cloud.collection('img').get();if(q.docs.length){o.images={};q.docs.forEach(s=>{const x=s.data();if(x&&x.id&&x.data){o.images[x.id]=x.data;imgCount++}})}}
+  const fn=(withImages?'sao-luu-kem-anh-':'sao-luu-')+today()+'.json';
+  await d.save({filename:fn,data:JSON.stringify(o)});stat('💾 Đã tạo file sao lưu');try{localStorage.setItem('qlbh_bk',Date.now())}catch(e){}$('#bk').style.display='none';
+  toast(withImages?`Đã sao lưu kèm ${imgCount} ảnh`:'Đã sao lưu số liệu (không kèm ảnh riêng)')}catch(e){toast('Không tải được file')}}
 
 function restore(ev){const f=ev.target.files[0];ev.target.value='';if(!f)return;const r=new FileReader();
- r.onload=async()=>{try{const o=JSON.parse(r.result);if(!T.some(t=>Array.isArray(o[t]))&&!(o.shop&&typeof o.shop==='object'))throw 0;
+ r.onload=async()=>{try{const o=JSON.parse(r.result);if(!T.some(t=>Array.isArray(o[t]))&&!(o.shop&&typeof o.shop==='object')&&!(o.images&&typeof o.images==='object'))throw 0;
   const up=(t,x)=>{const i=db[t].findIndex(y=>y.id==x.id);if(i<0)db[t].push(x);else db[t][i]=x};
-  MS.forEach(t=>(o[t]||[]).forEach(x=>up(t,x)));let far=0;
+  MS.forEach(t=>(o[t]||[]).forEach(x=>up(t,x)));let far=0,imgN=0;
   if(o.shop&&typeof o.shop==='object'){db.shop=Object.assign({},o.shop);if(cloud)await cloud.doc('meta/shop').set(db.shop);refreshBrand()}
   for(const t of YT)for(const x of (o[t]||[])){const y=cloud?yOf(x.date):Y;if(!cloud||y==Y)up(t,x);else{await cloud.doc(t+'_'+y+'/'+x.id).set(x);far++;if(!YS.includes(y))YS.push(y)}}
+  if(o.images&&typeof o.images==='object'&&cloud){
+    for(const id of Object.keys(o.images)){
+      const data=o.images[id];
+      if(typeof data==='string'&&data.startsWith('data:')){
+        await cloud.doc('img/'+id).set({id,data,t:Date.now()});
+        imgCache[id]=data;imgN++;
+      }
+    }
+  }
   save();await busy;
   if(far){YS.sort();await cloud.doc('meta/years').set({list:YS});for(const y of YS)try{await cloud.doc('bal/'+y).delete()}catch(e){};await loadYear(Y)}
-  go(tab);toast('Đã khôi phục dữ liệu')}catch(err){toast('File không hợp lệ')}};r.readAsText(f)}
+  go(tab);toast(imgN?`Đã khôi phục dữ liệu và ${imgN} ảnh`:'Đã khôi phục dữ liệu')}catch(err){toast('File không hợp lệ')}};r.readAsText(f)}
 
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const fmt=n=>(+n||0).toLocaleString('vi-VN');
@@ -899,7 +968,7 @@ function qback(nid){
   if($('#d'))$('#d').dispatchEvent(new Event('change'));
   if(nid){set(r.field,nid);if(r.field=='g')$('#g').dispatchEvent(new Event('change'))}
   ['p','g','yp'].forEach(i=>{const e=$('#'+i);if(e&&e.previousElementSibling&&e.value){e.previousElementSibling.value=e.selectedOptions[0].text;mark(i)}});
-  tmpImg=r.tmp||'';if(tmpImg&&$('#pv')){$('#pv').src=tmpImg;$('#pv').style.display='block'}
+  tmpImg=r.tmp||'';if(tmpImg&&$('#pv')){getImgData(tmpImg).then(d=>{if(d&&$('#pv')){$('#pv').src=d;$('#pv').style.display='block'}})}
   if(nid)toast('Đã thêm và chọn mục mới');
 }
 function fo0(id,t,q,all){
@@ -1306,13 +1375,44 @@ document.addEventListener('keydown',e=>{if(e.key!='Enter')return;const el=e.targ
  if(el.closest('#mf')){e.preventDefault();saveM(tab)}else if(el.closest('#tl')){e.preventDefault();addLine(tab)}else if(el.closest('#ypay')){e.preventDefault();addPay()}});
 
 function pick(e){const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
- r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');
+ r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');
  c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
- tmpImg=c.toDataURL('image/jpeg',.75);$('#pv').src=tmpImg;$('#pv').style.display='block'};im.src=r.result};r.readAsDataURL(f)}
-function viewImg(el,cap){const src=typeof el==='string'?el:(el&&el.src);if(!src)return;const title=cap||(el&&el.alt)||'Ảnh sản phẩm';closeImg();
- const o=document.createElement('div');o.id='imgModal';o.className='img-view-bg';o.onclick=e=>{if(e.target===o)closeImg()};
- o.innerHTML=`<div class="img-view-bar"><div class="img-view-cap">${esc(title)}</div><button type="button" class="b sm" onclick="closeImg()">✕ Đóng</button></div><img class="img-view-img" src="${src}" alt="${esc(title)}">`;
- document.body.appendChild(o)}
+ tmpImg=c.toDataURL('image/jpeg',.82);$('#pv').src=tmpImg;$('#pv').style.display='block'};im.src=r.result};r.readAsDataURL(f)}
+let imgZoom=1,imgCurSrc='';
+async function viewImg(el,cap){
+ const ref=(el&&el.dataset&&el.dataset.imgRef)||'';
+ let src=typeof el==='string'?el:(ref?await getImgData(ref):(el&&el.src));
+ if(!src||src===imgPlaceholder)return toast('Không tìm thấy ảnh này (có thể bản sao lưu không kèm ảnh)');
+ const title=cap||(el&&el.alt)||'Ảnh sản phẩm';
+ imgZoom=1;imgCurSrc=src;closeImg();
+ const o=document.createElement('div');o.id='imgModal';o.className='img-view-bg';
+ o.innerHTML=`<div class="img-view-bar">
+   <div class="img-view-cap">${esc(title)}</div>
+   <div class="img-view-acts">
+     <button type="button" class="b sec sm" onclick="zoomImg(-0.5)" title="Thu nhỏ">−</button>
+     <button type="button" class="b sec sm" id="imgZoomBtn" onclick="zoomImg(0)" title="Đặt lại 100%">100%</button>
+     <button type="button" class="b sec sm" onclick="zoomImg(0.5)" title="Phóng to">＋</button>
+     <button type="button" class="b sec sm" onclick="dlViewImg()" title="Tải ảnh về máy">⬇</button>
+     <button type="button" class="b sm" onclick="closeImg()">✕</button>
+   </div>
+ </div>
+ <div class="img-view-stage" onclick="if(event.target===this)closeImg()"><img class="img-view-img" id="imgZoomEl" src="${src}" alt="${esc(title)}" onclick="zoomImg(imgZoom>1?0:1)"></div>`;
+ document.body.appendChild(o);
+}
+function zoomImg(d){
+ const im=$('#imgZoomEl'),zb=$('#imgZoomBtn');if(!im)return;
+ imgZoom=d===0?1:Math.max(1,Math.min(4,+(imgZoom+d).toFixed(1)));
+ if(imgZoom<=1){im.classList.remove('zoomed');im.style.width=''}
+ else{im.classList.add('zoomed');im.style.width=Math.round(imgZoom*100)+'%'}
+ if(zb)zb.textContent=Math.round(imgZoom*100)+'%';
+}
+async function dlViewImg(){
+ if(!imgCurSrc)return;
+ try{const b=await (await fetch(imgCurSrc)).blob(),d=await claude.use('downloads');
+  const ext=(b.type&&b.type.includes('png'))?'png':'jpg';
+  if(d)await d.save({filename:'anh-san-pham-'+today()+'.'+ext,data:b});
+ }catch(e){toast('Không tải được ảnh')}
+}
 function closeImg(){const o=$('#imgModal');if(o)o.remove()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#imgModal'))closeImg()});
 
@@ -1346,7 +1446,7 @@ function lines(t){
   (L.length?`<div style="display:flex;flex-direction:column;gap:8px">${L.map((x,i)=>`
     <div style="border:1px solid ${cur[t].el===i?'var(--ac)':'var(--bd)'};background:${cur[t].el===i?'var(--ac2)':'var(--card2)'};border-radius:10px;padding:10px">
       <div style="display:flex;gap:10px;align-items:flex-start">
-        ${x.img?`<img class="th" src="${x.img}" alt="${esc(nm('goods',x.g))}" title="Bấm để xem phóng to" onclick="viewImg(this)">`:''}
+        ${imgTag(x.img,nm('goods',x.g))}
         <div style="flex:1;min-width:0">
           <div style="font-weight:700">${esc(nm('goods',x.g))}</div>
           <div class="mu">${fmt(x.q)} × ${fmt(x.p)} đ = <b style="color:var(--tx)">${fmt(x.q*x.p)} đ</b></div>
@@ -1360,15 +1460,17 @@ function lines(t){
       </div>
     </div>`).join('')}</div>`:`<p class="mu" style="margin:4px 0">Chưa có sản phẩm nào. Hãy chọn hàng hoá ở bên để thêm vào phiếu.</p>`);
  const ab=$('#addb');if(ab)ab.textContent=cur[t].el!=null?'✔ Cập nhật dòng này':'＋ Thêm sản phẩm vào phiếu';
- sumUp(t);
+ hydrateImgs($('#lines'));sumUp(t);
 }
 
 function docCode(t,date){const b=(t=='po'?'PM':'PB')+date.slice(8,10)+date.slice(5,7)+date.slice(0,4);let n=db[t].filter(d=>(d.code||'').startsWith(b)).length+1,c;do{c=b+'-'+String(n++).padStart(2,'0')}while(db[t].some(d=>d.code==c));return c}
-function saveDoc(t){const po=t=='po',p=$('#p').value,L=cur[t].lines;
+async function saveDoc(t){const po=t=='po',p=$('#p').value,L=cur[t].lines;
  if(!p){bad('p');return toast(po?'Chọn nhà cung cấp':'Chọn khách hàng')}if(!L.length){bad('g');return toast('Chưa có sản phẩm nào trong phiếu')}
  const dt=$('#d').value;if(!dt){bad('d');return toast('Chọn ngày')}if(cloud&&yOf(dt)!=Y){bad('d');return toast('Ngày phải thuộc năm làm việc '+Y+'. Đổi năm ở góc trên nếu cần.')}
- const E=cur[t].eid&&db[t].find(x=>x.id==cur[t].eid),dc={id:E?E.id:uid(),code:E&&E.date==dt&&E.code?E.code:docCode(t,dt),date:dt,party:p,lines:L},pn=+$('#pn').value||0,op=cur[t].otherPaid||0;
+ const E=cur[t].eid&&db[t].find(x=>x.id==cur[t].eid),pn=+$('#pn').value||0,op=cur[t].otherPaid||0;
  if(pn+op>tot(L))return toast('Số tiền thanh toán lớn hơn tổng phiếu');
+ if(cloud){for(const x of L){if(x.img&&x.img.startsWith('data:'))try{x.img=await putImgData(x.img)}catch(e){toast('Không lưu được ảnh vào kho riêng')}}}
+ const dc={id:E?E.id:uid(),code:E&&E.date==dt&&E.code?E.code:docCode(t,dt),date:dt,party:p,lines:L};
  if(E){db[t]=db[t].filter(x=>x.id!=E.id);db.pay=db.pay.filter(x=>!(x.doc==E.id&&x.src!=='debt'))}
  db[t].push(dc);if(pn>0)db.pay.push({id:uid(),code:payCode(t,dt),type:t,party:p,date:dt,amount:pn,doc:dc.id,note:'Thanh toán khi lập phiếu '+dc.code});
  if(po)L.forEach(x=>{const g=find('goods',x.g);if(x.img&&!g.img)g.img=x.img});
@@ -1379,7 +1481,7 @@ function editLine(t,i){
   const s=$('#g');s.value=x.g;s.previousElementSibling.value=nm('goods',x.g);mark('g');
   gch(t);$('#q').value=x.q;$('#pr').value=x.p;$('#sr').value=(x.sr||[]).join('\n');$('#nt').value=x.nt||'';
   tmpImg=x.img||'';
-  if($('#pv')){if(tmpImg){$('#pv').src=tmpImg;$('#pv').style.display='block'}else{$('#pv').src='';$('#pv').style.display='none'}}
+  if($('#pv')){if(tmpImg){if(isImgRef(tmpImg)){$('#pv').src=imgCache[imgRefId(tmpImg)]||imgPlaceholder;$('#pv').style.display='block';getImgData(tmpImg).then(d=>{if(d&&tmpImg===x.img&&$('#pv'))$('#pv').src=d})}else{$('#pv').src=tmpImg;$('#pv').style.display='block'}}else{$('#pv').src='';$('#pv').style.display='none'}}
   if($('#advBox'))$('#advBox').open=!!((x.sr&&x.sr.length)||x.nt||x.img);
   calc();sc();lines(t);$('#tl').scrollIntoView({behavior:'smooth'});
 }
@@ -1704,7 +1806,7 @@ function hist(t){
   `<div class="tw desktop-only"><table><thead><tr><th>Ảnh</th><th>Tên hàng</th><th class="n">SL</th><th class="n">Đơn giá</th><th class="n">Thành tiền</th><th>Serial</th><th>Ghi chú</th></tr></thead>`+
   (list.length?list.map(d=>{const T=tot(d.lines),pd=PM[d.id]||0,rem=T-pd;
    return `<tbody><tr class="s"><td colspan="7"><div class="row" style="justify-content:space-between"><span><b>${esc(d.code||'—')}</b> · ${d.date} · ${esc(nm(po?'sup':'cus',d.party))} ${rem>0?`<span class="badge wn">Nợ ${fmt(rem)} đ</span>`:`<span class="badge ok">Đã trả đủ</span>`}</span><span style="white-space:nowrap"><button class="l" onclick="editDoc('${t}','${d.id}')">Sửa</button><button class="l" onclick="printDoc('${t}','${d.id}')">In</button><button class="l d" onclick="delDoc('${t}','${d.id}')">Xoá</button></span></div></td></tr>`+
-   d.lines.map(x=>`<tr><td>${x.img?`<img class="th" src="${x.img}" alt="${esc(nm('goods',x.g))}" title="Bấm để xem phóng to" onclick="viewImg(this)">`:''}</td><td>${esc(nm('goods',x.g))}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmt(x.p)}</td><td class="n">${fmt(x.q*x.p)}</td><td>${esc((x.sr||[]).join(', '))}</td><td>${esc(x.nt||'')}</td></tr>`).join('')+
+   d.lines.map(x=>`<tr><td>${imgTag(x.img,nm('goods',x.g))}</td><td>${esc(nm('goods',x.g))}</td><td class="n">${fmt(x.q)}</td><td class="n">${fmt(x.p)}</td><td class="n">${fmt(x.q*x.p)}</td><td>${esc((x.sr||[]).join(', '))}</td><td>${esc(x.nt||'')}</td></tr>`).join('')+
    `<tr class="t"><td colspan="4">Tổng phiếu · Đã thanh toán ${fmt(pd)} · Còn nợ ${fmt(rem)}</td><td class="n">${fmt(T)}</td><td colspan="2"></td></tr></tbody>`}).join(''):`<tbody><tr><td colspan="7" class="mu">Không có phiếu nào</td></tr></tbody>`)+`</table></div>`+
   `<div class="m-list">${list.length?list.map(d=>{const T=tot(d.lines),pd=PM[d.id]||0,rem=T-pd;
     return `<div class="m-card">
@@ -1712,13 +1814,14 @@ function hist(t){
         <div><b>${esc(d.code||'—')}</b> · ${d.date}<div style="font-weight:600">${esc(nm(po?'sup':'cus',d.party))}</div></div>
         <div style="text-align:right"><b>${fmt(T)} đ</b><div>${rem>0?`<span class="badge wn">Nợ ${fmt(rem)}</span>`:`<span class="badge ok">Trả đủ</span>`}</div></div>
       </div>
-      <div class="mu" style="display:flex;flex-direction:column;gap:6px">${d.lines.map(x=>`<div style="display:flex;gap:8px;align-items:flex-start">${x.img?`<img class="th" src="${x.img}" alt="${esc(nm('goods',x.g))}" title="Bấm để xem phóng to" onclick="viewImg(this)">`:''}<div style="flex:1;min-width:0">• ${esc(nm('goods',x.g))} ×${x.q} (${fmt(x.q*x.p)} đ)${x.sr&&x.sr.length?' · SN: '+esc(x.sr.join(', ')):''}${x.nt?`<div style="padding-left:10px">📝 ${esc(x.nt)}</div>`:''}</div></div>`).join('')}</div>
+      <div class="mu" style="display:flex;flex-direction:column;gap:6px">${d.lines.map(x=>`<div style="display:flex;gap:8px;align-items:flex-start">${imgTag(x.img,nm('goods',x.g))}<div style="flex:1;min-width:0">• ${esc(nm('goods',x.g))} ×${x.q} (${fmt(x.q*x.p)} đ)${x.sr&&x.sr.length?' · SN: '+esc(x.sr.join(', ')):''}${x.nt?`<div style="padding-left:10px">📝 ${esc(x.nt)}</div>`:''}</div></div>`).join('')}</div>
       <div class="m-card-act">
         <button class="b sec sm" onclick="editDoc('${t}','${d.id}')">✏️ Sửa</button>
         <button class="b sec sm" onclick="printDoc('${t}','${d.id}')">🖨 In</button>
         <button class="b sec sm" style="color:var(--dg)" onclick="delDoc('${t}','${d.id}')">🗑 Xoá</button>
       </div>
     </div>`}).join(''):'<div class="mu">Không có phiếu nào</div>'}</div>`;
+ hydrateImgs($('#hist'));
 }
 
 /* ===== Công nợ ===== */
